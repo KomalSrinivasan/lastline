@@ -1,5 +1,6 @@
 {
   "name": "lastline",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./docs" }
+  "assets": { "directory": "./docs" },
+  "routes": [{ "pattern": "lastline.komalvardhan.com", "custom_domain": true }]
 }
