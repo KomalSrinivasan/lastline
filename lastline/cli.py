@@ -1,4 +1,4 @@
-"""lastline demo | predict GENE... [--drugs ...] | build | eval | agent-eval"""
+"""lastline demo | predict GENE... [--drugs ...] | build | eval | agent-eval | export-web"""
 import argparse
 import sys
 
@@ -35,6 +35,7 @@ def main():
     pr.add_argument("--drugs", nargs="+", default=COMMON)
     sub.add_parser("build", help="rebuild data/lastline.rl from data/ and data/raw/")
     sub.add_parser("eval", help="held-out evaluation, writes eval/results.md")
+    sub.add_parser("export-web", help="write docs/graph.json + docs/examples.json for the browser explorer")
     sub.add_parser("agent-eval", help="LLM alone vs LLM + Relate MCP (needs the claude CLI)", add_help=False)
     a, rest = ap.parse_known_args()
     if a.cmd == "demo":
@@ -42,9 +43,9 @@ def main():
     elif a.cmd == "predict":
         show(a.genes, a.drugs)
     else:
-        from lastline import agent_eval, build, evaluate
+        from lastline import agent_eval, build, evaluate, export_web
         sys.argv = [a.cmd] + rest
-        {"build": build.main, "eval": evaluate.main, "agent-eval": agent_eval.main}[a.cmd]()
+        {"build": build.main, "eval": evaluate.main, "agent-eval": agent_eval.main, "export-web": export_web.main}[a.cmd]()
 
 
 if __name__ == "__main__":

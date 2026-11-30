@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LastLine</title>
+<meta name="description" content="Which antibiotics will fail, and the graph path behind every call. Runs on Relate in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f4efe4; --paper-2: #ebe4d4; --card: #fbf8f1; --ink: #1d1a16; --ink-2: #5b544a; --rule: #cfc5b0;
+  --red: #c2281d; --red-soft: #f3d6cf; --green: #2f6b4f; --green-soft: #d6e6da; --amber: #9a6b12; --amber-soft: #f1e2bf;
+  --mono: "IBM Plex Mono", ui-monospace, monospace; --sans: "IBM Plex Sans", system-ui, sans-serif; --serif: "Fraunces", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15130f; --paper-2: #1e1b16; --card: #1b1814; --ink: #ece5d6; --ink-2: #a59c8b; --rule: #3a342a;
+    --red: #ff6b5b; --red-soft: #3d1a15; --green: #7cc39c; --green-soft: #18301f; --amber: #e0b057; --amber-soft: #33270f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans);
+  background-image: radial-gradient(var(--rule) 0.6px, transparent 0.6px); background-size: 22px 22px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 16px 64px; }
+header { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: end; border-bottom: 3px double var(--ink); padding-bottom: 14px; }
+h1 { font: 800 clamp(44px, 7vw, 84px)/0.9 var(--serif); letter-spacing: -0.03em; margin: 0; }
+h1 span { color: var(--red); }
+.tag { font: 400 clamp(17px, 2vw, 21px)/1.35 var(--serif); max-width: 34ch; margin: 10px 0 0; }
+.status { font: 12px/1.6 var(--mono); color: var(--ink-2); text-align: right; }
+.status b { color: var(--ink); font-weight: 600; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 6px; animation: pulse 1s infinite alternate; }
+.dot.ok { background: var(--green); animation: none; }
+@keyframes pulse { to { opacity: 0.3; } }
+.grid { display: grid; grid-template-columns: 340px 1fr; gap: 28px; margin-top: 26px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } header { grid-template-columns: 1fr; } .status { text-align: left; } }
+.label { font: 600 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 10px; display: flex; justify-content: space-between; }
+.panel { background: var(--card); border: 1px solid var(--rule); padding: 16px; margin-bottom: 18px; box-shadow: 4px 4px 0 var(--paper-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ex { font: 500 12px var(--mono); border: 1px solid var(--rule); background: transparent; color: var(--ink); padding: 5px 8px; cursor: pointer; text-align: left; }
+.ex small { display: block; color: var(--ink-2); font-size: 10px; }
+.ex:hover, .ex.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.ex:hover small, .ex.on small { color: var(--paper-2); }
+textarea { width: 100%; font: 13px/1.5 var(--mono); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); padding: 10px; resize: vertical; }
+textarea:focus, button:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.run { width: 100%; margin-top: 10px; font: 600 14px var(--mono); letter-spacing: 0.06em; padding: 12px; border: 0; background: var(--red); color: #fff; cursor: pointer; }
+.run:disabled { background: var(--ink-2); cursor: wait; }
+.hint { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+.meta { font: 12px var(--mono); color: var(--ink-2); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.score { font: 600 13px var(--mono); padding: 2px 8px; background: var(--ink); color: var(--paper); }
+table.ab { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--ink); }
+.ab th { font: 600 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; text-align: left; padding: 9px 10px; border-bottom: 2px solid var(--ink); background: var(--paper-2); }
+.ab td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.ab tr { animation: rise 0.35s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+.drug { font: 600 14px var(--sans); white-space: nowrap; }
+.call { font: 700 13px var(--mono); display: inline-block; min-width: 30px; text-align: center; padding: 3px 6px; }
+.call.R { background: var(--red); color: #fff; }
+.call.S { background: var(--green-soft); color: var(--green); }
+.lab { font: 600 12px var(--mono); }
+.lab.miss { color: var(--red); text-decoration: underline wavy; }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font: 12px var(--mono); margin: 2px 0 4px; }
+.path span { padding: 1px 6px; border: 1px solid var(--rule); background: var(--paper); }
+.path span:first-child { border-color: var(--ink); font-weight: 600; }
+.path span:last-child { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.path i { color: var(--ink-2); font-style: normal; }
+.ev { display: flex; align-items: center; gap: 8px; font: 11px var(--mono); color: var(--ink-2); margin-bottom: 6px; }
+.bar { width: 80px; height: 6px; background: var(--green-soft); position: relative; flex: none; }
+.bar b { position: absolute; inset: 0 auto 0 0; background: var(--red); }
+.note { font: 12px var(--mono); color: var(--ink-2); margin: 2px 0; }
+.note.res { color: var(--green); }
+.note.set { color: var(--amber); }
+.empty { color: var(--ink-2); font: 12px var(--mono); }
+.log { font: 11px/1.5 var(--mono); max-height: 260px; overflow: auto; background: var(--paper); border: 1px solid var(--rule); padding: 8px; white-space: pre-wrap; color: var(--ink-2); }
+.log div { border-bottom: 1px dashed var(--rule); padding: 4px 0; }
+.log b { color: var(--ink); }
+.console textarea { min-height: 90px; }
+.out { overflow: auto; max-height: 320px; margin-top: 10px; }
+.out table { border-collapse: collapse; font: 12px var(--mono); }
+.out td, .out th { border: 1px solid var(--rule); padding: 3px 6px; text-align: left; vertical-align: top; }
+.err { color: var(--red); font: 12px var(--mono); }
+footer { margin-top: 36px; border-top: 3px double var(--ink); padding-top: 14px; font-size: 13px; color: var(--ink-2); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+footer a { color: var(--ink); }
+@media (max-width: 700px) { footer { grid-template-columns: 1fr; } .ab td:nth-child(4) { min-width: 240px; } .tablewrap { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Last<span>Line</span></h1>
+      <p class="tag">Which antibiotics will fail for this bacterium, and the graph path behind every call.</p>
+    </div>
+    <div class="status" id="status"><span class="dot"></span>Starting Relate in your browser…</div>
+  </header>
+
+  <div class="grid">
+    <aside>
+      <div class="panel">
+        <p class="label">Held-out isolates <span>lab result known</span></p>
+        <div class="chips" id="examples"></div>
+      </div>
+      <div class="panel">
+        <p class="label">Resistance genes <span>AMRFinderPlus symbols</span></p>
+        <textarea id="genes" rows="5" spellcheck="false"></textarea>
+        <p class="label" style="margin-top:14px">Antibiotics</p>
+        <textarea id="drugs" rows="5" spellcheck="false"></textarea>
+        <button class="run" id="run" disabled>LOADING GRAPH…</button>
+        <p class="hint">Comma or newline separated. Nothing leaves this tab: the graph and every query run locally on Relate WASM.</p>
+      </div>
+      <div class="panel">
+        <p class="label">Cypher sent to Relate <span id="qcount"></span></p>
+        <div class="log" id="log"><div>Queries appear here as they run.</div></div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="meta" id="meta"></div>
+      <div class="tablewrap">
+        <table class="ab">
+          <thead><tr><th>Antibiotic</th><th>Call</th><th>Lab</th><th>Why</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="4" class="empty">Pick an isolate or paste genes, then run.</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="panel console" style="margin-top:22px">
+        <p class="label">Ask the graph yourself <span>read any Cypher 25</span></p>
+        <textarea id="cypher" spellcheck="false">MATCH (d:Antibiotic)-[:HAS_PART]->(i:Antibiotic)-[:INHIBITS]->(f:GeneFamily)
+WHERE d.name = 'ceftazidime-avibactam'
+RETURN i.name AS inhibitor, collect(f.name)[0..12] AS inhibits</textarea>
+        <button class="run" id="qrun" disabled style="background:var(--ink);color:var(--paper)">RUN CYPHER</button>
+        <div class="out" id="qout"></div>
+      </div>
+    </main>
+  </div>
+
+  <footer>
+    <div>
+      <b>How a call is made.</b> A gene implicates a drug when the graph links them: gene, CARD family, drug class, antibiotic, or a combination containing it. A β-lactamase inhibitor in the combination can neutralise it. The path is then weighed against how training isolates carrying that gene (or its family, or its usual companions) actually tested in the lab. It's set aside only when we are 95% sure most carriers test susceptible.
+      <br><br>Research prototype, not clinical advice.
+    </div>
+    <div>
+      <b>Data.</b> NCBI AMRFinderPlus reference catalogue and NCBI Pathogen Detection isolates (public domain). CARD antibiotic resistance ontology, CC-BY 4.0 (Alcock et al., Nucleic Acids Research 2023). Example isolates are from the held-out test split, never used to derive evidence.
+      <br><br>Engine: <a href="https://relatedb.ai">Relate</a> 1.4.0 compiled to WebAssembly.
+    </div>
+  </footer>
+</div>
+
+<script type="module">
+const COMMON = ["ampicillin", "amoxicillin-clavulanic acid", "piperacillin-tazobactam", "ceftriaxone", "ceftazidime",
+  "ceftazidime-avibactam", "cefepime", "ertapenem", "meropenem", "ciprofloxacin", "gentamicin", "amikacin",
+  "trimethoprim-sulfamethoxazole", "colistin"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ok = (v) => (v && v !== "NULL" ? v : "");
+const list = (s) => [...new Set(s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean))];
+
+const worker = new Worker("worker.js", { type: "module" });
+let nextId = 0, nq = 0, current = null;
+const pending = {};
+const ask = (msg) => new Promise((ok, fail) => { const id = ++nextId; pending[id] = { ok, fail }; worker.postMessage({ ...msg, id }); });
+
+worker.onmessage = ({ data: m }) => {
+  if (m.type === "progress") $("status").innerHTML = `<span class="dot"></span>Relate WASM: ${esc(m.text)}…`;
+  else if (m.type === "ready") {
+    $("status").innerHTML = `<span class="dot ok"></span>Relate 1.4.0 WASM · <b>${m.nodes.toLocaleString()}</b> nodes · <b>${m.rels.toLocaleString()}</b> relationships<br>loaded in this tab in ${(m.ms / 1000).toFixed(1)} s`;
+    $("run").disabled = $("qrun").disabled = false;
+    $("run").textContent = "PREDICT";
+    pick(0);
+  } else if (m.type === "log") {
+    nq++;
+    $("qcount").textContent = `${nq} run`;
+    const div = document.createElement("div");
+    div.innerHTML = `<b>${m.entry.rows} rows · ${m.entry.ms.toFixed(1)} ms</b>\n${esc(m.entry.query.trim())}`;
+    $("log").prepend(div);
+  } else if (m.type === "error" && !m.id) {
+    $("status").innerHTML = `<span class="err">Relate failed to start: ${esc(m.error)}</span>`;
+  } else if (pending[m.id]) {
+    m.type === "error" ? pending[m.id].fail(new Error(m.error)) : pending[m.id].ok(m);
+    delete pending[m.id];
+  }
+};
+worker.postMessage({ type: "load" });
+
+const examples = await (await fetch("examples.json")).json();
+$("examples").innerHTML = examples.map((e, i) =>
+  `<button class="ex" data-i="${i}">${esc(e.label)}<small>${esc(ok(e.country) || "unknown origin")}${ok(e.year) ? " · " + esc(e.year) : ""}</small></button>`).join("");
+$("examples").onclick = (ev) => { const b = ev.target.closest(".ex"); if (b) pick(+b.dataset.i); };
+
+function pick(i) {
+  current = examples[i];
+  document.querySelectorAll(".ex").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
+  $("genes").value = current.genes.join(", ");
+  $("drugs").value = Object.keys(current.lab).sort().join("\n");
+  predict();
+}
+$("genes").oninput = $("drugs").oninput = () => { current = null; document.querySelectorAll(".ex").forEach((b) => b.classList.remove("on")); };
+$("run").onclick = predict;
+
+const pct = (r, n) => (n ? Math.round((100 * r) / n) : 0);
+function evidence([r, n, via]) {
+  if (!n) return `<div class="ev">no training evidence, knowledge path only</div>`;
+  return `<div class="ev"><span class="bar"><b style="width:${pct(r, n)}%"></b></span>${r}/${n} carriers${via ? " of " + esc(via) : ""} tested resistant</div>`;
+}
+
+async function predict() {
+  const genes = list($("genes").value), typed = list($("drugs").value), drugs = typed.length ? typed : COMMON;
+  if (!genes.length) return;
+  $("run").disabled = true;
+  try {
+    const { calls } = await ask({ type: "predict", genes, drugs });
+    const lab = current?.lab || {};
+    let agree = 0, tested = 0;
+    $("rows").innerHTML = drugs.map((d, k) => {
+      const c = calls[d], truth = lab[d], labR = truth && truth !== "S";
+      if (truth) { tested++; if (labR === (c.call === "R")) agree++; }
+      const why = [
+        ...c.reasons.map((x) => `<div class="path">${x.path.map((n) => `<span>${esc(n)}</span>`).join("<i>→</i>")}</div>${evidence(x.evidence)}`),
+        ...Object.entries(c.rescued).map(([g, w]) => `<p class="note res">✓ ${esc(g)} neutralised: ${esc(w)}</p>`),
+        ...Object.entries(c.cleared).map(([g, [r, n, via]]) => `<p class="note set">○ ${esc(g)} set aside: only ${r}/${n} carriers${via ? " (" + esc(via) + ")" : ""} tested resistant</p>`),
+      ].join("") || `<span class="empty">No gene in this isolate has a graph path to ${esc(d)}.</span>`;
+      return `<tr style="animation-delay:${k * 25}ms"><td class="drug">${esc(d)}</td><td><span class="call ${c.call}">${c.call}</span></td>
+        <td>${truth ? `<span class="lab ${labR === (c.call === "R") ? "" : "miss"}">${truth}</span>` : `<span class="empty">-</span>`}</td><td>${why}</td></tr>`;
+    }).join("");
+    $("meta").innerHTML = current
+      ? `<span>${esc(current.acc)}</span><span>${genes.length} genes</span><span class="score">matches lab on ${agree}/${tested}</span>`
+      : `<span>${genes.length} genes · ${drugs.length} antibiotics</span>`;
+  } catch (e) {
+    $("rows").innerHTML = `<tr><td colspan="4" class="err">${esc(e.message)}</td></tr>`;
+  }
+  $("run").disabled = false;
+}
+
+$("qrun").onclick = async () => {
+  $("qout").innerHTML = "";
+  try {
+    const { rows } = await ask({ type: "query", query: $("cypher").value });
+    if (!rows.length) return ($("qout").innerHTML = `<span class="empty">(no rows)</span>`);
+    const cols = Object.keys(rows[0]);
+    const cell = (v) => esc(typeof v === "object" ? JSON.stringify(v) : v);
+    $("qout").innerHTML = `<table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${rows.slice(0, 200).map((r) =>
+      `<tr>${cols.map((c) => `<td>${cell(r[c])}</td>`).join("")}</tr>`).join("")}</table>`;
+  } catch (e) { $("qout").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+</script>
+</body>
+</html>
