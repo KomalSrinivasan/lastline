@@ -96,7 +96,8 @@ def main():
 
     p = Predictor()
     tests, genes = {}, {}
-    for r in p.db.execute("""MATCH (i:Isolate {split: 'test'})-[t:TESTED]->(d:Antibiotic)
+    # Klebsiella only: the prompts and the committed runs are for that genus.
+    for r in p.db.execute("""MATCH (i:Isolate {split: 'test'})-[t:TESTED]->(d:Antibiotic) WHERE i.organism STARTS WITH 'Klebsiella'
                              RETURN i.acc AS i, collect([d.name, t.result IN ['R', 'I']]) AS t"""):
         tests[r["i"]] = dict(r["t"])
     for r in p.db.execute("MATCH (i:Isolate {split: 'test'})-[:CARRIES]->(g:Gene) RETURN i.acc AS i, collect(g.symbol) AS g"):

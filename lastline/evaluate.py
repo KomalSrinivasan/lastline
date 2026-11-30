@@ -3,7 +3,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from lastline.predict import Predictor, flat_lookup
+from lastline.predict import Predictor, flat_lookup, neighbour_vote
 
 OUT = Path(__file__).resolve().parent.parent / "eval" / "results.md"
 
@@ -22,10 +22,11 @@ def metrics(pairs):
 def main():
     p = Predictor()
     db = p.db
-    tests = defaultdict(dict)
+    tests, org = defaultdict(dict), {}
     for r in db.execute("""MATCH (i:Isolate {split: 'test'})-[t:TESTED]->(d:Antibiotic)
-                           RETURN i.acc AS i, d.name AS d, t.result IN ['R', 'I'] AS r"""):
+                           RETURN i.acc AS i, i.organism AS o, d.name AS d, t.result IN ['R', 'I'] AS r"""):
         tests[r["i"]][r["d"]] = r["r"]
+        org[r["i"]] = r["o"]
     genes = defaultdict(set)
     for r in db.execute("MATCH (i:Isolate {split: 'test'})-[:CARRIES]->(g:Gene) RETURN i.acc AS i, g.symbol AS g"):
         genes[r["i"]].add(r["g"])
@@ -39,22 +40,28 @@ def main():
         hit = lambda gene, drug: (lambda r, n: n >= 5 and r / n >= 0.5)(*stats.get((gene, drug), (0, 0)))
         return {drug: "R" if any(hit(gene, drug) for gene in g) else "S" for drug in d}
 
+    cur = {}
     methods = {"gene statistics, no graph": gene_stats,
+               "vector similarity, 15 nearest training isolates": lambda g, d: neighbour_vote(db, list(g), d, org[cur["i"]]),
                "flat lookup (NCBI class string match)": lambda g, d: flat_lookup(db, g, d),
                "graph knowledge paths": lambda g, d: {k: v["call"] for k, v in p.predict(g, d, "knowledge").items()},
                "graph paths + solo evidence": lambda g, d: {k: v["call"] for k, v in p.predict(g, d, "graph").items()}}
-    overall, per_drug = {}, defaultdict(dict)
+    overall, per_drug, per_org = {}, defaultdict(dict), defaultdict(dict)
     for name, fn in methods.items():
-        allp, byd = [], defaultdict(list)
+        allp, byd, byo = [], defaultdict(list), defaultdict(list)
         for iso, t in tests.items():
+            cur["i"] = iso
             calls = fn(genes[iso], list(t))
             for d, truth in t.items():
                 pair = (truth, calls.get(d) == "R")
                 allp.append(pair)
                 byd[d].append(pair)
+                byo[org[iso]].append(pair)
         overall[name] = metrics(allp)
         for d, prs in byd.items():
             per_drug[d][name] = metrics(prs)
+        for o, prs in byo.items():
+            per_org[o][name] = metrics(prs)
 
     lines = [f"# Held-out evaluation\n", f"Test isolates: {len(tests)} (split by BioProject). "
              "Truth = lab AST; I counted as non-susceptible. Very major error = truly resistant called susceptible.\n",
@@ -63,6 +70,13 @@ def main():
     for name, m in overall.items():
         lines.append(f"| {name} | {m['n']} | {m['accuracy']:.1f}% | {m['sensitivity']:.1f}% | {m['specificity']:.1f}% "
                      f"| {m['very_major_error']:.1f}% | {m['major_error']:.1f}% |")
+    n_iso = lambda o: sum(1 for i in tests if org[i] == o)
+    lines += ["\n## Per species\n", "| Species | Isolates | Method | Accuracy | Sensitivity | Specificity | Very major error |",
+              "|---|---|---|---|---|---|---|"]
+    for o, ms in sorted(per_org.items()):
+        for name, m in ms.items():
+            lines.append(f"| *{o}* | {n_iso(o)} | {name} | {m['accuracy']:.1f}% | {m['sensitivity']:.1f}% "
+                         f"| {m['specificity']:.1f}% | {m['very_major_error']:.1f}% |")
     lines += ["\n## Per antibiotic (accuracy, very major error), drugs with >= 30 test calls\n",
               "| Antibiotic | n | " + " | ".join(methods) + " |", "|---|---|" + "---|" * len(methods)]
     for d, ms in sorted(per_drug.items(), key=lambda kv: -next(iter(kv[1].values()))["n"]):

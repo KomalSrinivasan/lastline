@@ -98,6 +98,9 @@ details.cy pre { white-space: pre-wrap; background: var(--paper); border: 1px so
 .file label { border: 1px solid var(--ink); padding: 4px 8px; cursor: pointer; color: var(--ink); }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file a { color: var(--ink); }
+select { width: 100%; font: 13px var(--mono); background: var(--paper); color: var(--ink); border: 1px solid var(--rule); padding: 8px; }
+.near { font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
+.near b { color: var(--ink); }
 .warn { font: 12px var(--mono); color: var(--amber); margin: 0 0 10px; }
 footer { margin-top: 36px; border-top: 3px double var(--ink); padding-top: 14px; font-size: 13px; color: var(--ink-2); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 footer a { color: var(--ink); }
@@ -121,7 +124,9 @@ footer a { color: var(--ink); }
         <div class="chips" id="examples"></div>
       </div>
       <div class="panel">
-        <p class="label">Resistance genes <span>AMRFinderPlus symbols</span></p>
+        <p class="label">Species</p>
+        <select id="org"><option>Klebsiella pneumoniae</option></select>
+        <p class="label" style="margin-top:14px">Resistance genes <span>AMRFinderPlus symbols</span></p>
         <textarea id="genes" rows="5" spellcheck="false"></textarea>
         <div class="file"><label for="amr">Load AMRFinderPlus output</label><input type="file" id="amr" accept=".tsv,.txt,.tab"><a href="sample-amrfinder.tsv" download>sample file</a></div>
         <p class="label" style="margin-top:14px">Antibiotics</p>
@@ -140,8 +145,8 @@ footer a { color: var(--ink); }
       <p class="warn" id="warn" hidden></p>
       <div class="tablewrap">
         <table class="ab">
-          <thead><tr><th>Antibiotic</th><th>Call</th><th>Lab</th><th>Why</th></tr></thead>
-          <tbody id="rows"><tr><td colspan="4" class="empty">Pick an isolate or paste genes, then run.</td></tr></tbody>
+          <thead><tr><th>Antibiotic</th><th>Call</th><th>Lab</th><th title="Lab results of the 15 most similar training isolates, found by Relate vector search over resistome vectors">15 nearest</th><th>Why</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="5" class="empty">Pick an isolate or paste genes, then run.</td></tr></tbody>
         </table>
       </div>
 
@@ -202,7 +207,7 @@ const ask = (msg) => new Promise((ok, fail) => { const id = ++nextId; pending[id
 worker.onmessage = ({ data: m }) => {
   if (m.type === "progress") $("status").innerHTML = `<span class="dot"></span>Relate WASM: ${esc(m.text)}…`;
   else if (m.type === "ready") {
-    $("status").innerHTML = `<span class="dot ok"></span>Relate 1.4.0 WASM · <b>${m.nodes.toLocaleString()}</b> nodes · <b>${m.rels.toLocaleString()}</b> relationships<br>loaded in this tab in ${(m.ms / 1000).toFixed(1)} s`;
+    $("status").innerHTML = `<span class="dot ok"></span>Relate 1.4.0 WASM · <b>${m.nodes.toLocaleString()}</b> nodes · <b>${m.rels.toLocaleString()}</b> relationships · <b>${m.isolates.toLocaleString()}</b> training isolates<br>loaded in this tab in ${(m.ms / 1000).toFixed(1)} s`;
     $("run").disabled = $("qrun").disabled = false;
     $("run").textContent = "PREDICT";
     pick(0);
@@ -223,19 +228,23 @@ worker.postMessage({ type: "load" });
 
 const examples = await (await fetch("examples.json")).json();
 $("examples").innerHTML = examples.map((e, i) =>
-  `<button class="ex" data-i="${i}">${esc(e.label)}<small>${esc(ok(e.country) || "unknown origin")}${ok(e.year) ? " · " + esc(e.year) : ""}</small></button>`).join("");
+  `<button class="ex" data-i="${i}">${e.org === "Escherichia coli" ? "<em>E. coli</em> " : ""}${esc(e.label)}<small>${esc(ok(e.country) || "unknown origin")}${ok(e.year) ? " · " + esc(e.year) : ""}</small></button>`).join("");
 $("examples").onclick = (ev) => { const b = ev.target.closest(".ex"); if (b) pick(+b.dataset.i); };
 
 function pick(i) {
   current = examples[i];
   document.querySelectorAll(".ex").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
   $("genes").value = current.genes.join(", ");
+  $("org").value = current.org || "Klebsiella pneumoniae";
   $("drugs").value = Object.keys(current.lab).sort().join("\n");
   predict();
 }
 $("genes").oninput = $("drugs").oninput = () => { current = null; document.querySelectorAll(".ex").forEach((b) => b.classList.remove("on")); };
 $("run").onclick = predict;
 
+// From the training split: resistant isolates with no catalogued colistin gene (see README, Where it falls short).
+const LOW = { colistin: "low confidence: 63 of 96 colistin-resistant training isolates carried no detectable gene",
+  "polymyxin B": "low confidence: 31 of 47 polymyxin B-resistant training isolates carried no detectable gene" };
 const pct = (r, n) => (n ? Math.round((100 * r) / n) : 0);
 function evidence([r, n, via]) {
   if (!n) return `<div class="ev">no training evidence, knowledge path only</div>`;
@@ -247,7 +256,7 @@ async function predict() {
   if (!genes.length) return;
   $("run").disabled = true;
   try {
-    const { calls, known } = await ask({ type: "predict", genes, drugs });
+    const { calls, known, near } = await ask({ type: "predict", genes, drugs, org: $("org").value });
     last = genes; lastCalls = calls;
     const unknown = genes.filter((g) => !known.includes(g));
     $("warn").hidden = !unknown.length;
@@ -263,13 +272,14 @@ async function predict() {
         ...Object.entries(c.cleared).map(([g, [r, n, via]]) => `<p class="note set">○ ${esc(g)} set aside: only ${r}/${n} carriers${via ? " (" + esc(via) + ")" : ""} tested resistant</p>`),
       ].join("") || `<span class="empty">No gene in this isolate has a graph path to ${esc(d)}.</span>`;
       return `<tr style="animation-delay:${k * 25}ms"><td class="drug">${esc(d)}</td><td><span class="call ${c.call}">${c.call}</span></td>
-        <td>${truth ? `<span class="lab ${labR === (c.call === "R") ? "" : "miss"}">${truth}</span>` : `<span class="empty">-</span>`}</td><td>${why}${c.reasons.length || Object.keys(c.rescued).length ? `<br><button class="gbtn" data-drug="${esc(d)}" data-call="${c.call}">SHOW GRAPH ▸</button>` : ""}</td></tr>`;
+        <td>${truth ? `<span class="lab ${labR === (c.call === "R") ? "" : "miss"}">${truth}</span>` : `<span class="empty">-</span>`}</td>
+        <td class="near">${near[d] ? `<span class="bar"><b style="width:${pct(near[d].r, near[d].n)}%"></b></span><br><b>${near[d].r}/${near[d].n}</b> R` : "-"}</td><td>${why}${LOW[d] && c.call === "S" ? `<p class="note set">⚠ ${LOW[d]}</p>` : ""}${c.reasons.length || Object.keys(c.rescued).length ? `<br><button class="gbtn" data-drug="${esc(d)}" data-call="${c.call}">SHOW GRAPH ▸</button>` : ""}</td></tr>`;
     }).join("");
     $("meta").innerHTML = current
       ? `<span>${esc(current.acc)}</span><span>${genes.length} genes</span><span class="score">matches lab on ${agree}/${tested}</span>`
       : `<span>${genes.length} genes · ${drugs.length} antibiotics</span>`;
   } catch (e) {
-    $("rows").innerHTML = `<tr><td colspan="4" class="err">${esc(e.message)}</td></tr>`;
+    $("rows").innerHTML = `<tr><td colspan="5" class="err">${esc(e.message)}</td></tr>`;
   }
   $("run").disabled = false;
 }

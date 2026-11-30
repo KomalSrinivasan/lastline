@@ -4,14 +4,14 @@
 
 LastLine reads the resistance genes found in a bacterial genome and predicts, drug by drug, whether the bug will be resistant or susceptible. Every call comes with the graph path that produced it and the lab evidence behind that path, so a microbiologist can check the reasoning instead of trusting a score.
 
-It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledge, the drug ontology, 2,643 real lab-tested *Klebsiella pneumoniae* isolates and the evidence derived from them. The same file is queried from Python, served to an LLM agent over MCP, and loaded into a browser tab through Relate's WebAssembly build.
+It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledge, the drug ontology, 2,643 real lab-tested *Klebsiella* isolates (91% *K. pneumoniae*, the rest *K. aerogenes*, *K. quasipneumoniae* and *K. variicola*) and the evidence derived from them. The same file is queried from Python, served to an LLM agent over MCP, and loaded into a browser tab through Relate's WebAssembly build.
 
 > Research prototype. Not clinical advice.
 
 **Try it in the browser:** https://lastline.komalvardhan.com (nothing to install)
 **Demo video (2 min):** _link added at submission_
 
-In the browser you can pick one of 12 held-out isolates or paste your own genes. You can also load the table that [AMRFinderPlus](https://github.com/ncbi/amr) writes for a genome (there's a [sample file](docs/sample-amrfinder.tsv)). Press **SHOW GRAPH** on any row to see the nodes and relationships behind that call, pulled from Relate as you click.
+In the browser you can pick one of 12 held-out isolates or paste your own genes. You can also load the table that [AMRFinderPlus](https://github.com/ncbi/amr) writes for a genome (there's a [sample file](docs/sample-amrfinder.tsv)). Press **SHOW GRAPH** on any row to see the nodes and relationships behind that call, pulled from Relate as you click. The **15 nearest** column shows how the most similar training isolates actually tested, found with a Relate vector search, so you can see where gene similarity and graph reasoning disagree.
 
 ## The problem
 
@@ -57,11 +57,14 @@ Held-out test set: 710 isolates, 12,130 drug calls. The split is by BioProject, 
 | Method | Accuracy | Sensitivity | Specificity | Very major error |
 |---|---|---|---|---|
 | Gene statistics, no graph | 60.1% | 80.8% | 15.6% | 19.2% |
+| Vector similarity, 15 nearest training isolates (Relate vector index) | 69.1% | 66.7% | 74.2% | 33.3% |
 | Flat lookup (gene class string matches drug class) | 45.6% | 26.1% | 87.5% | 73.9% |
 | Graph knowledge paths only | 73.8% | 95.3% | 27.8% | 4.7% |
 | **Graph paths + evidence (LastLine)** | **84.6%** | **92.8%** | **67.1%** | **7.2%** |
 
-Per-drug numbers are in [eval/results.md](eval/results.md).
+The vector row is the honest "why a graph?" check. Each training isolate gets an IDF-weighted resistome vector in a Relate vector index, and the nearest 15 vote. Similar gene content gets you 69%, but a third of resistant cases slip through. Following the paths gets you 85% with 7% missed.
+
+By species, graph paths + evidence: *K. pneumoniae* (643 test isolates) 86.0% accuracy and 6.3% very major error; *K. aerogenes* (38) 80.0% and 24.1%. The two smaller species have under 25 test isolates each and score below 50%, so treat the tool as a *K. pneumoniae* tool for now. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
 
 ### Does the graph help an LLM?
 
@@ -77,11 +80,11 @@ With the graph, the LLM is more accurate and misses fewer resistant bugs: very m
 
 ### Where it falls short
 
-- **Polymyxin B / colistin:** most resistant isolates carry no detectable gene (the cause is often a chromosomal change the catalog doesn't flag), so the very major error rate is 82%. LastLine can't call what the genome doesn't show.
+- **Polymyxin B / colistin:** most resistant isolates carry no detectable gene (the cause is often a chromosomal change the catalog doesn't flag), so the very major error rate is 82%. LastLine can't call what the genome doesn't show, and the browser flags every susceptible call for these two drugs as low confidence.
 - **Amikacin:** 20% very major error, mostly from `aac(6')-Ib-cr` variants whose effect depends on expression level.
 - **Neomycin:** no training data, so the call rests on knowledge paths alone.
 - **Sampling bias:** about 42% of isolates come from the USA, then Norway, Australia and Thailand. Don't read this as global coverage.
-- **One species.** Only *K. pneumoniae* so far.
+- **One genus.** Only *Klebsiella* so far, and only *K. pneumoniae* has enough test isolates to trust.
 
 ## Quick start
 
@@ -175,7 +178,7 @@ The Python predictor, the MCP server and the browser export all read the same fi
 
 It also makes blinding trivial. For the agent eval I copy the file, delete the held-out isolates from the copy, and point the MCP server at that copy. The agent can't see the test answers and the original is untouched.
 
-The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.5k nodes, 39.5k relationships, about 360KB gzipped) as JSON. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 12 example isolates the browser and Python agree on all 231 calls.
+The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.5k nodes, 39.5k relationships) plus the 1,719 training isolates with vectors as JSON, about 390KB gzipped. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 12 example isolates the browser and Python agree on all 231 calls.
 
 ## Graph model
 
@@ -188,6 +191,8 @@ The browser can't open a `.rl` file directly (the WebAssembly build is in-memory
 (:Gene)-[:ACTS_BY]->(:Mechanism)
 (:Isolate {split})-[:CARRIES]->(:Gene)
 (:Isolate)-[:TESTED {result}]->(:Antibiotic)
+(:Isolate {resistome: VECTOR})                                                 training isolates, vector index `resistome`
+(:Vocab {genes, weights})                                                      vector dimensions and IDF weights
 
 derived from training isolates only:
 (:Gene)-[:SOLO_EVIDENCE {r, n}]->(:Antibiotic)
@@ -230,6 +235,7 @@ eval/             results
 - Single-file `.rl` store, embedded Python library (`relate-db` 1.4.0), opened read-only for prediction.
 - Cypher 25 quantified path patterns (`-[:IS_A]->{0,6}`) for gene-to-drug paths, plus indexes, `UNWIND` batch writes and `DETACH DELETE` for the blinded copy.
 - MCP server (`relate serve --mcp stdio --read-only`) with `read_cypher` and `get_schema`, used by the LLM agent.
+- Vector index with a filter property (`CREATE VECTOR INDEX ... WITH [i.organism]`) and `SEARCH ... IN (VECTOR INDEX ...)` for the nearest-isolate baseline, in Python and in the browser.
 - WebAssembly build (`@relate/relate-wasm` 1.4.0) running in a browser web worker.
 - Relate CLI for ad hoc queries.
 

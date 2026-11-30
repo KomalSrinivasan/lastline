@@ -13,7 +13,7 @@ def split_of(bioproject):
     return "test" if int(hashlib.sha1(bioproject.encode()).hexdigest(), 16) % 5 == 0 else "train"
 
 
-def main(src, dst):
+def main(src, dst, species=""):
     csv.field_size_limit(sys.maxsize)
     n = 0
     with open(src, encoding="utf-8", newline="") as f, open(dst, "w", encoding="utf-8", newline="") as out:
@@ -21,7 +21,8 @@ def main(src, dst):
         w = csv.DictWriter(out, KEEP + ["split"], delimiter="\t", lineterminator="\n")
         w.writeheader()
         for row in r:
-            if row["AST_phenotypes"] in ("", "NULL") or row["AMR_genotypes"] in ("", "NULL"):
+            if row["AST_phenotypes"] in ("", "NULL") or row["AMR_genotypes"] in ("", "NULL") \
+                    or not row["scientific_name"].startswith(species):
                 continue
             rec = {k: row[k] for k in KEEP}
             rec["split"] = split_of(row["bioproject_acc"] or row["biosample_acc"])
@@ -31,4 +32,4 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:4])  # optional 3rd arg keeps one species, e.g. "Escherichia coli"

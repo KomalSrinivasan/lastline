@@ -221,7 +221,7 @@ def build_isolates(db, drug_by_name, path):
     with open(path, encoding="utf-8") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             acc = row["biosample_acc"]
-            iso.append({"acc": acc, "organism": row["scientific_name"], "split": row["split"],
+            iso.append({"acc": acc, "organism": " ".join(row["scientific_name"].split()[:2]), "split": row["split"],
                         "country": row["geo_loc_name"].split(":")[0].strip(),
                         "year": row["collection_date"][:4], "bioproject": row["bioproject_acc"]})
             for tok in row["AMR_genotypes"].split(","):
@@ -254,8 +254,9 @@ def main():
     drug_by_name = build_reference(db)
     for tsv in sorted((OUT.parent).glob("isolates_*.tsv")):
         build_isolates(db, drug_by_name, tsv)
-    from lastline.predict import derive_solo_evidence
+    from lastline.predict import build_resistome, derive_solo_evidence
     print("evidence: gene %d, cleared %d, family %d, gene-set %d" % derive_solo_evidence(db), file=sys.stderr)
+    print("resistome vectors: %d dims, %d training isolates" % build_resistome(db), file=sys.stderr)
     db.close()
 
 

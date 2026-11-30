@@ -186,6 +186,60 @@ def derive_solo_evidence(db, rounds=3):
     return len(final), len(cleared), len(fam), sum(1 for v in sets.values() if v[1] >= MIN_N)
 
 
+def build_resistome(db, min_n=5):
+    """IDF-weighted gene-presence vector on every training isolate, plus a Relate vector index over them."""
+    import math
+    df = {r["g"]: r["n"] for r in db.execute("""MATCH (i:Isolate {split: 'train'})-[:CARRIES]->(g:Gene)
+        WITH g, count(DISTINCT i) AS n WHERE n >= $m RETURN g.symbol AS g, n""", {"m": min_n})}
+    total = db.execute("MATCH (i:Isolate {split: 'train'}) RETURN count(i) AS n").fetchall()[0]["n"]
+    vocab = sorted(df)
+    db.execute("MATCH (v:Vocab) DETACH DELETE v")
+    db.execute("CREATE (:Vocab {name: 'resistome', genes: $g, weights: $w})",
+               {"g": vocab, "w": [math.log(total / df[g]) for g in vocab]})
+    rows = []
+    for r in db.execute("MATCH (i:Isolate {split: 'train'})-[:CARRIES]->(g:Gene) RETURN i.acc AS a, collect(g.symbol) AS g"):
+        v = resistome_vector(db, r["g"])
+        if any(v):
+            rows.append({"a": r["a"], "v": v})
+    for s in range(0, len(rows), 500):
+        db.execute(f"UNWIND $rows AS r MATCH (i:Isolate {{acc: r.a}}) SET i.resistome = vector(r.v, {len(vocab)}, FLOAT32)",
+                   {"rows": rows[s:s + 500]})
+    db.execute("DROP INDEX resistome IF EXISTS")
+    db.execute(f"""CREATE VECTOR INDEX resistome IF NOT EXISTS FOR (i:Isolate) ON (i.resistome) WITH [i.organism]
+        OPTIONS {{indexConfig: {{`vector.dimensions`: {len(vocab)}, `vector.similarity_function`: 'cosine'}}}}""")
+    db.commit()
+    return len(vocab), len(rows)
+
+
+_VOCAB = {}
+
+
+def resistome_vector(db, genes):
+    if id(db) not in _VOCAB:
+        v = db.execute("MATCH (v:Vocab {name: 'resistome'}) RETURN v.genes AS g, v.weights AS w").fetchall()[0]
+        _VOCAB[id(db)] = ({g: k for k, g in enumerate(v["g"])}, v["w"])
+    ix, w = _VOCAB[id(db)]
+    out = [0.0] * len(w)
+    for g in genes:
+        if g in ix:
+            out[ix[g]] = w[ix[g]]
+    return out
+
+
+NEIGHBOURS = """MATCH (i:Isolate) SEARCH i IN (VECTOR INDEX resistome FOR $q WHERE i.organism = $org LIMIT $k) SCORE AS score
+MATCH (i)-[t:TESTED]->(d:Antibiotic) WHERE d.name IN $drugs
+RETURN d.name AS drug, sum(CASE WHEN t.result IN ['R', 'I'] THEN 1 ELSE 0 END) AS r, count(*) AS n"""
+
+
+def neighbour_vote(db, genes, drugs, organism, k=15):
+    """Baseline: majority lab result among the k most similar training isolates (Relate vector search)."""
+    q = resistome_vector(db, genes)
+    if not any(q):
+        return {d: "S" for d in drugs}
+    votes = {x["drug"]: x["r"] / x["n"] >= 0.5 for x in db.execute(NEIGHBOURS, {"q": q, "org": organism, "k": k, "drugs": drugs})}
+    return {d: "R" if votes.get(d) else "S" for d in drugs}
+
+
 def flat_lookup(db, genes, drugs):
     """Baseline: string-match the drug or its direct class against each gene's NCBI class/subclass."""
     rows = db.execute("""MATCH (d:Antibiotic) WHERE d.name IN $drugs

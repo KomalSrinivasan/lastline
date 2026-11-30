@@ -2,6 +2,7 @@
  {
   "acc": "SAMN02141705",
   "label": "blaKPC",
+  "org": "Klebsiella pneumoniae",
   "country": "NULL",
   "year": "NULL",
   "genes": [
@@ -50,6 +51,7 @@
  {
   "acc": "SAMN04514120",
   "label": "blaNDM",
+  "org": "Klebsiella pneumoniae",
   "country": "Afghanistan",
   "year": "2012",
   "genes": [
@@ -105,6 +107,7 @@
  {
   "acc": "SAMN30926478",
   "label": "blaOXA-48",
+  "org": "Klebsiella pneumoniae",
   "country": "Portugal",
   "year": "2019",
   "genes": [
@@ -132,32 +135,30 @@
   }
  },
  {
-  "acc": "SAMN51434544",
+  "acc": "SAMN51434606",
   "label": "blaOXA-181",
-  "country": "Viet Nam",
-  "year": "2022",
+  "org": "Klebsiella pneumoniae",
+  "country": "Thailand",
+  "year": "2016",
   "genes": [
-   "aac(3)-IId",
-   "aac(6')-Ib-cr",
-   "aadA1",
-   "aadA16",
-   "ampC-Kaer",
-   "arr-3",
-   "blaCTX-M-14",
-   "blaCTX-M-55",
-   "blaKPC-2",
-   "blaLAP-2",
-   "blaOXA",
+   "aac(6')-Ib-cr5",
+   "aadA2",
+   "blaCTX-M-15",
+   "blaOXA-1",
    "blaOXA-181",
-   "blaTEM",
-   "dfrA27",
+   "blaTEM-1",
+   "catB3",
+   "dfrA12",
+   "dfrA14",
    "emrD",
    "fosA",
    "gyrA_S83I",
+   "mph(A)",
+   "mrx(A)",
    "oqxA",
    "oqxB",
    "parC_S80I",
-   "qnrB6",
+   "phoQ_V24G",
    "qnrS1",
    "sul1",
    "tet(D)"
@@ -165,14 +166,14 @@
   "lab": {
    "trimethoprim-sulfamethoxazole": "R",
    "ticarcillin-clavulanic acid": "R",
-   "polymyxin B": "R",
+   "polymyxin B": "S",
    "piperacillin-tazobactam": "R",
    "neomycin": "S",
    "meropenem": "R",
    "marbofloxacin": "R",
    "imipenem": "R",
-   "gentamicin": "R",
-   "florfenicol": "R",
+   "gentamicin": "S",
+   "florfenicol": "I",
    "ertapenem": "R",
    "enrofloxacin": "R",
    "ciprofloxacin": "R",
@@ -187,12 +188,13 @@
    "cefalexin": "R",
    "ampicillin": "R",
    "amoxicillin-clavulanic acid": "R",
-   "amikacin": "R"
+   "amikacin": "I"
   }
  },
  {
   "acc": "SAMN04096276",
   "label": "blaCTX-M-15",
+  "org": "Klebsiella pneumoniae",
   "country": "USA",
   "year": "2015",
   "genes": [
@@ -237,6 +239,7 @@
  {
   "acc": "SAMN07325906",
   "label": "mcr",
+  "org": "Klebsiella pneumoniae",
   "country": "USA",
   "year": "2017",
   "genes": [
@@ -282,6 +285,7 @@
  {
   "acc": "SAMN04096279",
   "label": "mgrB",
+  "org": "Klebsiella pneumoniae",
   "country": "USA",
   "year": "2015",
   "genes": [
@@ -331,6 +335,7 @@
  {
   "acc": "SAMN02141976",
   "label": "blaSHV-1",
+  "org": "Klebsiella pneumoniae",
   "country": "NULL",
   "year": "NULL",
   "genes": [
@@ -382,6 +387,7 @@
  {
   "acc": "SAMN04096282",
   "label": "qnrB",
+  "org": "Klebsiella pneumoniae",
   "country": "USA",
   "year": "2015",
   "genes": [
@@ -436,6 +442,7 @@
  {
   "acc": "SAMN08045835",
   "label": "armA",
+  "org": "Klebsiella pneumoniae",
   "country": "USA",
   "year": "2017",
   "genes": [
@@ -485,6 +492,7 @@
  {
   "acc": "SAMN02142000",
   "label": "ompK36",
+  "org": "Klebsiella pneumoniae",
   "country": "NULL",
   "year": "NULL",
   "genes": [
@@ -528,6 +536,7 @@
  {
   "acc": "SAMN55385771",
   "label": "blaVIM",
+  "org": "Klebsiella pneumoniae",
   "country": "Italy",
   "year": "2025",
   "genes": [

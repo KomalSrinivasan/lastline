@@ -75,6 +75,34 @@ export function load(db, graph, onProgress) {
                CREATE (a)-[e:${type}]->(b) SET e += coalesce(r[2], {})`, { rows: rows.slice(s, s + B) });
 }
 
+// Training isolates: resistome vectors (IDF-weighted gene presence) + TESTED edges, then a Relate vector index.
+let VOCAB = null;
+export function loadIsolates(db, graph) {
+  const v = graph.nodes.find(([, labels]) => labels.includes("Vocab"))[2];
+  VOCAB = { ix: Object.fromEntries(v.genes.map((g, k) => [g, k])), w: v.weights };
+  const D = v.genes.length, { drugs, rows } = graph.isolates;
+  const dense = (idx) => { const out = new Array(D).fill(0); for (const k of idx) out[k] = v.weights[k]; return out; };
+  for (let s = 0; s < rows.length; s += 400)
+    run(db, `UNWIND $rows AS r CREATE (i:N:Isolate {acc: r.a, organism: r.o, split: 'train'})
+             SET i.resistome = vector(r.v, ${D}, FLOAT32)
+             WITH i, r UNWIND r.t AS t MATCH (d:Antibiotic {name: t[0]}) CREATE (i)-[:TESTED {result: t[1]}]->(d)`,
+      { rows: rows.slice(s, s + 400).map(([a, o, g, t]) => ({ a, o, v: dense(g), t: t.map(([d, res]) => [drugs[d], res]) })) });
+  run(db, `CREATE VECTOR INDEX resistome IF NOT EXISTS FOR (i:Isolate) ON (i.resistome) WITH [i.organism]
+           OPTIONS {indexConfig: {\`vector.dimensions\`: ${D}, \`vector.similarity_function\`: 'cosine'}}`);
+  return rows.length;
+}
+
+export const NEIGHBOURS = `MATCH (i:Isolate) SEARCH i IN (VECTOR INDEX resistome FOR $q WHERE i.organism = $org LIMIT 15) SCORE AS score
+MATCH (i)-[t:TESTED]->(d:Antibiotic) WHERE d.name IN $drugs
+RETURN d.name AS drug, sum(CASE WHEN t.result IN ['R', 'I'] THEN 1 ELSE 0 END) AS r, count(*) AS n, round(avg(score), 2) AS sim`;
+
+export function neighbours(db, genes, drugs, org, log) {
+  const q = new Array(VOCAB.w.length).fill(0);
+  for (const g of genes) if (g in VOCAB.ix) q[VOCAB.ix[g]] = VOCAB.w[VOCAB.ix[g]];
+  if (!q.some(Boolean)) return {};
+  return Object.fromEntries(run(db, NEIGHBOURS, { q, org, drugs }, log).map((x) => [x.drug, x]));
+}
+
 export function safe(r, n, z = 1.96) {
   if (n < MIN_N) return false;
   const p = r / n;

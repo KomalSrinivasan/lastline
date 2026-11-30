@@ -8,7 +8,9 @@ import relate
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs"
 # One held-out isolate per marker gene, so the examples cover the main resistance stories.
-MARKERS = ["blaKPC", "blaNDM", "blaOXA-48", "blaOXA-181", "blaCTX-M-15", "mcr-", "mgrB", "blaSHV-1", "qnrB", "armA", "ompK36", "blaVIM"]
+KP, EC = "Klebsiella pneumoniae", "Escherichia coli"
+MARKERS = [(KP, m) for m in ["blaKPC", "blaNDM", "blaOXA-48", "blaOXA-181", "blaCTX-M-15", "mcr-", "mgrB", "blaSHV-1", "qnrB",
+                             "armA", "ompK36", "blaVIM"]] + [(EC, m) for m in ["blaCTX-M-15", "blaCTX-M-27", "blaCMY-2", "blaNDM", "mcr-1", "qnrS1"]]
 
 
 def main():
@@ -23,20 +25,30 @@ def main():
     iso = {r["i"]: r for r in db.execute(
         """MATCH (i:Isolate {split: 'test'})-[t:TESTED]->(d:Antibiotic) WITH i, collect([d.name, t.result]) AS tests
            WHERE size(tests) >= 10 MATCH (i)-[:CARRIES]->(g:Gene)
-           RETURN i.acc AS i, i.country AS country, i.year AS year, collect(g.symbol) AS genes, tests ORDER BY i.acc""")}
+           RETURN i.acc AS i, i.organism AS org, i.country AS country, i.year AS year, collect(g.symbol) AS genes, tests ORDER BY i.acc""")}
     examples, used = [], set()
-    for m in MARKERS:
-        hit = next((x for a, x in iso.items() if a not in used and any(g.startswith(m) for g in x["genes"])), None)
+    for sp, m in MARKERS:
+        hit = next((x for a, x in iso.items() if a not in used and x["org"] == sp and any(g.startswith(m) for g in x["genes"])), None)
         if hit:
             used.add(hit["i"])
-            examples.append({"acc": hit["i"], "label": m.rstrip("-"), "country": hit["country"], "year": hit["year"],
+            examples.append({"acc": hit["i"], "label": m.rstrip("-"), "org": sp, "country": hit["country"], "year": hit["year"],
                              "genes": sorted(hit["genes"]), "lab": dict(hit["tests"])})
+
+    # Training isolates in compact form, rebuilt in the browser as Isolate nodes with resistome vectors.
+    vocab = db.execute("MATCH (v:Vocab {name: 'resistome'}) RETURN v.genes AS g").fetchall()[0]["g"]
+    gi = {g: k for k, g in enumerate(vocab)}
+    drugs = sorted({r["d"] for r in db.execute("MATCH (:Isolate {split: 'train'})-[:TESTED]->(d:Antibiotic) RETURN DISTINCT d.name AS d")})
+    di = {d: k for k, d in enumerate(drugs)}
+    train = [[r["a"], r["o"], sorted({gi[g] for g in r["g"] if g in gi}), [[di[d], res] for d, res in r["t"]]] for r in db.execute(
+        """MATCH (i:Isolate {split: 'train'}) WHERE i.resistome IS NOT NULL
+           MATCH (i)-[t:TESTED]->(d:Antibiotic) WITH i, collect([d.name, t.result]) AS t
+           MATCH (i)-[:CARRIES]->(g:Gene) RETURN i.acc AS a, i.organism AS o, collect(g.symbol) AS g, t ORDER BY a""")]
 
     OUT.mkdir(exist_ok=True)
     write_sample_amrfinder(examples[0]["genes"])
-    (OUT / "graph.json").write_text(json.dumps({"nodes": nodes, "rels": rels}, separators=(",", ":")))
+    (OUT / "graph.json").write_text(json.dumps({"nodes": nodes, "rels": rels, "isolates": {"drugs": drugs, "rows": train}}, separators=(",", ":")))
     (OUT / "examples.json").write_text(json.dumps(examples, indent=1))
-    print(f"{len(nodes)} nodes, {sum(map(len, rels.values()))} rels, {len(examples)} examples -> {OUT}")
+    print(f"{len(nodes)} nodes, {sum(map(len, rels.values()))} rels, {len(train)} training isolates, {len(examples)} examples -> {OUT}")
 
 
 def write_sample_amrfinder(genes):
