@@ -136,7 +136,8 @@ def main():
             list(ex.map(run, jobs))
 
     rows = ["# Agent evaluation\n", f"{len(subset)} held-out isolates (deterministic sample), model `{a.model}`. "
-            "The agent queries a copy of the graph with every held-out isolate removed. Unanswered drugs count as S.\n",
+            "The agent queries a copy of the graph with every held-out isolate removed. Unanswered drugs count as S. "
+            "The cached LLM runs were recorded on the Klebsiella-only graph, before E. coli was added; the predictor row uses the current graph.\n",
             "| Method | Calls | Accuracy | Sensitivity | Specificity | Very major error | Major error | Cost (USD) |",
             "|---|---|---|---|---|---|---|---|"]
     methods = {"Graph predictor (no LLM)": lambda acc: {k: v["call"] for k, v in p.predict(genes.get(acc, []), list(tests[acc])).items()}}

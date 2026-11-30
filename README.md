@@ -4,14 +4,14 @@
 
 LastLine reads the resistance genes found in a bacterial genome and predicts, drug by drug, whether the bug will be resistant or susceptible. Every call comes with the graph path that produced it and the lab evidence behind that path, so a microbiologist can check the reasoning instead of trusting a score.
 
-It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledge, the drug ontology, 2,643 real lab-tested *Klebsiella* isolates (91% *K. pneumoniae*, the rest *K. aerogenes*, *K. quasipneumoniae* and *K. variicola*) and the evidence derived from them. The same file is queried from Python, served to an LLM agent over MCP, and loaded into a browser tab through Relate's WebAssembly build.
+It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledge, the drug ontology, 13,635 real lab-tested isolates (10,992 *Escherichia coli* and 2,643 *Klebsiella*, 91% of them *K. pneumoniae*) and the evidence derived from them. The same file is queried from Python, served to an LLM agent over MCP, and loaded into a browser tab through Relate's WebAssembly build.
 
 > Research prototype. Not clinical advice.
 
 **Try it in the browser:** https://lastline.komalvardhan.com (nothing to install)
 **Demo video (2 min):** _link added at submission_
 
-In the browser you can pick one of 12 held-out isolates or paste your own genes. You can also load the table that [AMRFinderPlus](https://github.com/ncbi/amr) writes for a genome (there's a [sample file](docs/sample-amrfinder.tsv)). Press **SHOW GRAPH** on any row to see the nodes and relationships behind that call, pulled from Relate as you click. The **15 nearest** column shows how the most similar training isolates actually tested, found with a Relate vector search, so you can see where gene similarity and graph reasoning disagree.
+In the browser you can pick one of 18 held-out isolates (12 *Klebsiella*, 6 *E. coli*) or paste your own genes and pick the species. You can also load the table that [AMRFinderPlus](https://github.com/ncbi/amr) writes for a genome (there's a [sample file](docs/sample-amrfinder.tsv)). Press **SHOW GRAPH** on any row to see the nodes and relationships behind that call, pulled from Relate as you click. The **15 nearest** column shows how the most similar training isolates actually tested, found with a Relate vector search, so you can see where gene similarity and graph reasoning disagree.
 
 ## The problem
 
@@ -52,39 +52,49 @@ Anything left calls the drug resistant, with the shortest path as the explanatio
 
 ## Results
 
-Held-out test set: 710 isolates, 12,130 drug calls. The split is by BioProject, so no study appears on both sides. Truth is the lab AST result (intermediate counts as non-susceptible). A *very major error* is the dangerous one: a truly resistant bug called susceptible.
+Held-out test set: 1,973 isolates, 32,657 drug calls. The split is by BioProject, so no study appears on both sides. Truth is the lab AST result (intermediate counts as non-susceptible). A *very major error* is the dangerous one: a truly resistant bug called susceptible.
 
 | Method | Accuracy | Sensitivity | Specificity | Very major error |
 |---|---|---|---|---|
-| Gene statistics, no graph | 60.1% | 80.8% | 15.6% | 19.2% |
-| Vector similarity, 15 nearest training isolates (Relate vector index) | 69.1% | 66.7% | 74.2% | 33.3% |
-| Flat lookup (gene class string matches drug class) | 45.6% | 26.1% | 87.5% | 73.9% |
-| Graph knowledge paths only | 73.8% | 95.3% | 27.8% | 4.7% |
-| **Graph paths + evidence (LastLine)** | **84.6%** | **92.8%** | **67.1%** | **7.2%** |
+| Gene statistics, no graph | 66.7% | 93.8% | 37.8% | 6.2% |
+| Vector similarity, 15 nearest training isolates (Relate vector index) | 75.6% | 64.4% | 87.5% | 35.6% |
+| Flat lookup (gene class string matches drug class) | 58.0% | 25.2% | 93.0% | 74.8% |
+| Graph knowledge paths only | 65.8% | 96.1% | 33.4% | 3.9% |
+| **Graph paths + evidence (LastLine)** | **86.5%** | **88.9%** | **83.8%** | **11.1%** |
 
-The vector row is the honest "why a graph?" check. Each training isolate gets an IDF-weighted resistome vector in a Relate vector index, and the nearest 15 vote. Similar gene content gets you 69%, but a third of resistant cases slip through. Following the paths gets you 85% with 7% missed.
+The vector row is the honest "why a graph?" check. Each training isolate gets an IDF-weighted resistome vector in a Relate vector index, and the nearest 15 vote. Similar gene content gets you 76%, but over a third of resistant cases slip through. Following the paths gets you 86.5% with 11% missed. Gene statistics alone miss fewer resistant cases (6%) only because they call almost everything resistant: specificity 38%.
 
-By species, graph paths + evidence: *K. pneumoniae* (643 test isolates) 86.0% accuracy and 6.3% very major error; *K. aerogenes* (38) 80.0% and 24.1%. The two smaller species have under 25 test isolates each and score below 50%, so treat the tool as a *K. pneumoniae* tool for now. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
+By species, graph paths + evidence:
+
+| Species | Test isolates | Accuracy | Very major error |
+|---|---|---|---|
+| *E. coli* | 1,263 | 87.9% | 13.1% |
+| *K. pneumoniae* | 643 | 85.4% | 8.2% |
+| *K. aerogenes* | 38 | 79.4% | 25.7% |
+
+*K. quasipneumoniae* and *K. variicola* have under 25 test isolates each and score below 50%, so trust it on *E. coli* and *K. pneumoniae* only.
+
+Evidence is pooled across both genera. Adding *E. coli* moved *K. pneumoniae* from 86.0% / 6.3% to 85.4% / 8.2%, so I tried separate evidence per genus. I made that call on a validation split carved out of the training data, not on the test set. Per genus traded about a point of accuracy for about a point of very major error on *K. pneumoniae* and was slightly worse on *E. coli*, so I kept the simpler pooled version. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
 
 ### Does the graph help an LLM?
 
-I gave an LLM the same 200 held-out isolates twice: once with the gene list alone, and once with read-only access to the graph through Relate's MCP server. The agent queries a copy of the `.rl` file with every held-out isolate deleted, so it can't look up the answers.
+I gave an LLM the same 200 held-out *Klebsiella* isolates twice: once with the gene list alone, and once with read-only access to the graph through Relate's MCP server. The agent queries a copy of the `.rl` file with every held-out isolate deleted, so it can't look up the answers.
 
 | Method | Accuracy | Sensitivity | Specificity | Very major error | Cost (USD) |
 |---|---|---|---|---|---|
-| LastLine graph predictor (no LLM) | 83.7% | 92.9% | 66.3% | 7.1% | 0.00 |
+| LastLine graph predictor (no LLM) | 83.6% | 91.3% | 68.9% | 8.7% | 0.00 |
 | LLM alone | 84.4% | 86.7% | 79.9% | 13.3% | 1.16 |
 | LLM + Relate graph (MCP) | 87.6% | 90.2% | 82.6% | 9.8% | 19.87 |
 
-With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.3% to 9.8%. The plain predictor is still the safest on very major errors and costs nothing to run. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
+With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.3% to 9.8%. The plain predictor is still the safest on very major errors and costs nothing to run. The LLM runs were recorded before *E. coli* was added; the predictor row uses the current graph. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
 
 ### Where it falls short
 
-- **Polymyxin B / colistin:** most resistant isolates carry no detectable gene (the cause is often a chromosomal change the catalog doesn't flag), so the very major error rate is 82%. LastLine can't call what the genome doesn't show, and the browser flags every susceptible call for these two drugs as low confidence.
-- **Amikacin:** 20% very major error, mostly from `aac(6')-Ib-cr` variants whose effect depends on expression level.
+- **Polymyxin B / colistin:** most resistant isolates carry no detectable gene (the cause is often a chromosomal change the catalog doesn't flag), so polymyxin B's very major error rate is 74%. LastLine can't call what the genome doesn't show, and the browser flags every susceptible call for these two drugs as low confidence.
+- **Amikacin:** 22% very major error, mostly from `aac(6')-Ib-cr` variants whose effect depends on expression level.
 - **Neomycin:** no training data, so the call rests on knowledge paths alone.
-- **Sampling bias:** about 42% of isolates come from the USA, then Norway, Australia and Thailand. Don't read this as global coverage.
-- **One genus.** Only *Klebsiella* so far, and only *K. pneumoniae* has enough test isolates to trust.
+- **Sampling bias:** about 64% of isolates come from the USA, then Canada, the UK and the Netherlands. Don't read this as global coverage.
+- **Two species to trust.** *E. coli* and *K. pneumoniae*. The other *Klebsiella* species have too few test isolates.
 
 ## Quick start
 
@@ -155,22 +165,24 @@ Results are cached in `eval/agent_runs.jsonl` by (method, isolate, model). Delet
 
 ### Rebuild the graph from source data (optional)
 
-The raw downloads are about 210MB and aren't committed. Put them in `data/raw/`:
+The raw downloads are about 770MB and aren't committed. Put them in `data/raw/`:
 
 | File | Source |
 |---|---|
 | `ReferenceGeneCatalog.txt`, `ReferenceGeneHierarchy.txt`, `version.txt` | [NCBI AMRFinderPlus database](https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/AMRFinderPlus/database/latest/) (pinned: 2026-10-29.1) |
 | `PDG000000012.2593.amr.metadata.tsv` | [NCBI Pathogen Detection, *Klebsiella*](https://ftp.ncbi.nlm.nih.gov/pathogen/Results/Klebsiella/latest_snps/AMR/) |
+| `PDG000000004.6481.amr.metadata.tsv` (558MB) | [NCBI Pathogen Detection, *E. coli* and *Shigella*](https://ftp.ncbi.nlm.nih.gov/pathogen/Results/Escherichia_coli_Shigella/latest_snps/AMR/) |
 | `card/` (unpacked `card-ontology.tar.bz2`) | [CARD ontology](https://card.mcmaster.ca/latest/ontology) |
 
 ```bash
 uv run python -m lastline.reduce data/raw/PDG000000012.2593.amr.metadata.tsv data/isolates_klebsiella.tsv
+uv run python -m lastline.reduce data/raw/PDG000000004.6481.amr.metadata.tsv data/isolates_ecoli.tsv "Escherichia coli"
 uv run lastline build
 ```
 
 ## Storage mode: single file
 
-Everything lives in one file, `data/lastline.rl` (28MB), committed to the repo.
+Everything lives in one file, `data/lastline.rl` (8MB), committed to the repo. Bulk loading leaves dead pages behind, so `lastline build` finishes with `relate clone`, which rewrites the store compactly (95MB down to 8MB, same query results).
 
 I picked a single file over memory or a directory because this is a reference dataset. It's built once from public sources and then only read, opened read-only everywhere, so it stays exactly as committed. Because it clones with the repo, a judge runs `lastline demo` with no download and no build step.
 
@@ -178,7 +190,7 @@ The Python predictor, the MCP server and the browser export all read the same fi
 
 It also makes blinding trivial. For the agent eval I copy the file, delete the held-out isolates from the copy, and point the MCP server at that copy. The agent can't see the test answers and the original is untouched.
 
-The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.5k nodes, 39.5k relationships) plus the 1,719 training isolates with vectors as JSON, about 390KB gzipped. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 12 example isolates the browser and Python agree on all 231 calls.
+The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.6k nodes, 41k relationships) plus 3,719 training isolates with vectors (every *Klebsiella* one and a fixed 2,000 *E. coli* sample, to keep the load near 12 seconds) as JSON, about 425KB gzipped. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 18 example isolates the browser and Python agree on all 349 calls.
 
 ## Graph model
 
@@ -202,13 +214,13 @@ derived from training isolates only:
 
 | Nodes | Count | | Relationships | Count |
 |---|---|---|---|---|
-| Gene | 9,281 | | CARRIES | 35,410 |
-| GeneFamily | 6,102 | | TESTED | 31,597 |
-| Isolate | 2,643 | | IS_A | 13,108 |
+| Gene | 9,289 | | CARRIES | 126,633 |
+| GeneFamily | 6,102 | | TESTED | 165,476 |
+| Isolate | 13,635 | | IS_A | 13,108 |
 | Antibiotic | 960 | | NCBI_TARGETS | 10,117 |
-| GeneSet | 167 | | ACTS_BY | 9,278 |
+| GeneSet | 270 | | ACTS_BY | 9,278 |
 | Mechanism | 7 | | CONFERS_RESISTANCE_TO | 3,286 |
-| | | | FAMILY / SOLO / SET_EVIDENCE | 1,056 / 925 / 331 |
+| Vocab | 1 | | FAMILY / SOLO / SET_EVIDENCE | 1,746 / 1,685 / 411 |
 | | | | IN_CLASS, INHIBITS, SUBCLASS_OF, HAS_PART | 1,001, 213, 165, 67 |
 
 Evidence is derived with an iterative "solo" count: a gene earns credit or blame for a drug only from isolates where it's the one unexplained gene. That stops a gene from inheriting the blame for the KPC it usually travels with.

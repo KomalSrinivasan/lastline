@@ -125,7 +125,7 @@ footer a { color: var(--ink); }
       </div>
       <div class="panel">
         <p class="label">Species</p>
-        <select id="org"><option>Klebsiella pneumoniae</option></select>
+        <select id="org"><option>Klebsiella pneumoniae</option><option>Escherichia coli</option></select>
         <p class="label" style="margin-top:14px">Resistance genes <span>AMRFinderPlus symbols</span></p>
         <textarea id="genes" rows="5" spellcheck="false"></textarea>
         <div class="file"><label for="amr">Load AMRFinderPlus output</label><input type="file" id="amr" accept=".tsv,.txt,.tab"><a href="sample-amrfinder.tsv" download>sample file</a></div>
@@ -243,8 +243,8 @@ $("genes").oninput = $("drugs").oninput = () => { current = null; document.query
 $("run").onclick = predict;
 
 // From the training split: resistant isolates with no catalogued colistin gene (see README, Where it falls short).
-const LOW = { colistin: "low confidence: 63 of 96 colistin-resistant training isolates carried no detectable gene",
-  "polymyxin B": "low confidence: 31 of 47 polymyxin B-resistant training isolates carried no detectable gene" };
+const LOW = { colistin: "low confidence: 160 of 204 colistin-resistant training isolates carried no detectable gene",
+  "polymyxin B": "low confidence: 32 of 49 polymyxin B-resistant training isolates carried no detectable gene" };
 const pct = (r, n) => (n ? Math.round((100 * r) / n) : 0);
 function evidence([r, n, via]) {
   if (!n) return `<div class="ev">no training evidence, knowledge path only</div>`;

@@ -2,6 +2,8 @@
 import csv
 from collections import Counter, defaultdict
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -258,6 +260,12 @@ def main():
     print("evidence: gene %d, cleared %d, family %d, gene-set %d" % derive_solo_evidence(db), file=sys.stderr)
     print("resistome vectors: %d dims, %d training isolates" % build_resistome(db), file=sys.stderr)
     db.close()
+    # Bulk writes leave dead pages; `relate clone` rewrites the store compactly (about 95 MB -> 8 MB).
+    if shutil.which("relate"):
+        tmp = OUT.with_name("compact.rl")
+        tmp.unlink(missing_ok=True)
+        subprocess.run(["relate", "clone", str(OUT), str(tmp)], check=True)
+        tmp.replace(OUT)
 
 
 if __name__ == "__main__":

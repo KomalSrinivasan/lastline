@@ -1,5 +1,6 @@
 """Export the knowledge + evidence subgraph (no isolates) and a few held-out isolates for the browser explorer."""
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -43,6 +44,11 @@ def main():
         """MATCH (i:Isolate {split: 'train'}) WHERE i.resistome IS NOT NULL
            MATCH (i)-[t:TESTED]->(d:Antibiotic) WITH i, collect([d.name, t.result]) AS t
            MATCH (i)-[:CARRIES]->(g:Gene) RETURN i.acc AS a, i.organism AS o, collect(g.symbol) AS g, t ORDER BY a""")]
+    # ponytail: fixed hash sample keeps browser load near 10 s; the eval uses every training isolate.
+    cap = lambda o: 2000 if o.startswith("Escherichia") else 10**9
+    keep = {o: sorted((hashlib.sha1(x[0].encode()).hexdigest(), x[0]) for x in train if x[1] == o)[:cap(o)] for o in {x[1] for x in train}}
+    keep = {a for v in keep.values() for _, a in v}
+    train = [x for x in train if x[0] in keep]
 
     OUT.mkdir(exist_ok=True)
     write_sample_amrfinder(examples[0]["genes"])
