@@ -11,6 +11,8 @@ It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledg
 **Try it in the browser:** https://lastline.komalvardhan.com (nothing to install)
 **Demo video (2 min):** _link added at submission_
 
+In the browser you can pick one of 12 held-out isolates or paste your own genes. You can also load the table that [AMRFinderPlus](https://github.com/ncbi/amr) writes for a genome (there's a [sample file](docs/sample-amrfinder.tsv)). Press **SHOW GRAPH** on any row to see the nodes and relationships behind that call, pulled from Relate as you click.
+
 ## The problem
 
 Sequencing a bacterial genome now takes hours, but a lab antibiotic test (AST) still takes two to three days. Doctors treating sepsis can't wait that long, so they guess broad, and guessing broad is how last-line drugs like carbapenems and colistin stop working.
@@ -114,11 +116,20 @@ relate query -d data/lastline.rl --read-only \
    RETURN [n IN nodes(p) | coalesce(n.name, n.symbol)] AS path"
 ```
 
-Or point any MCP client at it:
+### Ask it from your own agent (MCP)
 
-```bash
-relate serve -d data/lastline.rl --mcp stdio --read-only
+The repo ships a [`.mcp.json`](.mcp.json) that serves the graph read-only over MCP:
+
+```json
+{ "mcpServers": { "lastline": { "command": "relate",
+  "args": ["serve", "-d", "data/lastline.rl", "--mcp", "stdio", "--read-only"] } } }
 ```
+
+Any MCP client that reads `.mcp.json` from the project folder picks it up when opened in the repo. Other clients take the same command in their own config. The server exposes `get_schema` and `read_cypher` (argument: `statement`). Questions worth trying:
+
+- "Which genes carried by isolate SAMN02141705 have a path to meropenem, and what does the training evidence say about each?"
+- "Which beta-lactamase families does avibactam inhibit, and which of those does tazobactam miss?"
+- "For ciprofloxacin, which gene combinations (GeneSet nodes) have the strongest evidence?"
 
 ### Run the browser explorer locally
 

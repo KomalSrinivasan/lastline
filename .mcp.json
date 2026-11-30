@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lastline": {
+      "command": "relate",
+      "args": ["serve", "-d", "data/lastline.rl", "--mcp", "stdio", "--read-only"]
+    }
+  }
+}
