@@ -80,6 +80,25 @@ table.ab { width: 100%; border-collapse: collapse; background: var(--card); bord
 .out table { border-collapse: collapse; font: 12px var(--mono); }
 .out td, .out th { border: 1px solid var(--rule); padding: 3px 6px; text-align: left; vertical-align: top; }
 .err { color: var(--red); font: 12px var(--mono); }
+.gbtn { font: 600 11px var(--mono); letter-spacing: 0.06em; border: 1px solid var(--ink); background: transparent; color: var(--ink); padding: 3px 8px; cursor: pointer; margin-top: 4px; }
+.gbtn:hover { background: var(--ink); color: var(--paper); }
+dialog { width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--ink); background: var(--card); color: var(--ink); padding: 18px; box-shadow: 8px 8px 0 var(--paper-2); }
+dialog::backdrop { background: rgba(21, 19, 15, 0.45); }
+.ghead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 10px; }
+.ghead h2 { font: 800 26px/1.1 var(--serif); margin: 0; }
+.ghead button { font: 600 12px var(--mono); border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 6px 10px; cursor: pointer; }
+.gwrap { overflow: auto; border: 1px solid var(--rule); background: var(--paper); }
+.gwrap svg { display: block; }
+.gwrap text { font-family: var(--mono); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 11px var(--mono); color: var(--ink-2); margin: 10px 0 0; }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+details.cy { margin-top: 10px; font: 11px/1.5 var(--mono); color: var(--ink-2); }
+details.cy pre { white-space: pre-wrap; background: var(--paper); border: 1px solid var(--rule); padding: 8px; margin: 6px 0 0; }
+.file { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; font: 12px var(--mono); color: var(--ink-2); }
+.file label { border: 1px solid var(--ink); padding: 4px 8px; cursor: pointer; color: var(--ink); }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file a { color: var(--ink); }
+.warn { font: 12px var(--mono); color: var(--amber); margin: 0 0 10px; }
 footer { margin-top: 36px; border-top: 3px double var(--ink); padding-top: 14px; font-size: 13px; color: var(--ink-2); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 footer a { color: var(--ink); }
 @media (max-width: 700px) { footer { grid-template-columns: 1fr; } .ab td:nth-child(4) { min-width: 240px; } .tablewrap { overflow-x: auto; } }
@@ -104,10 +123,11 @@ footer a { color: var(--ink); }
       <div class="panel">
         <p class="label">Resistance genes <span>AMRFinderPlus symbols</span></p>
         <textarea id="genes" rows="5" spellcheck="false"></textarea>
+        <div class="file"><label for="amr">Load AMRFinderPlus output</label><input type="file" id="amr" accept=".tsv,.txt,.tab"><a href="sample-amrfinder.tsv" download>sample file</a></div>
         <p class="label" style="margin-top:14px">Antibiotics</p>
         <textarea id="drugs" rows="5" spellcheck="false"></textarea>
         <button class="run" id="run" disabled>LOADING GRAPH…</button>
-        <p class="hint">Comma or newline separated. Nothing leaves this tab: the graph and every query run locally on Relate WASM.</p>
+        <p class="hint">Comma or newline separated, or paste an AMRFinderPlus table. Nothing leaves this tab: the graph and every query run locally on Relate WASM.</p>
       </div>
       <div class="panel">
         <p class="label">Cypher sent to Relate <span id="qcount"></span></p>
@@ -117,6 +137,7 @@ footer a { color: var(--ink); }
 
     <main>
       <div class="meta" id="meta"></div>
+      <p class="warn" id="warn" hidden></p>
       <div class="tablewrap">
         <table class="ab">
           <thead><tr><th>Antibiotic</th><th>Call</th><th>Lab</th><th>Why</th></tr></thead>
@@ -134,6 +155,13 @@ RETURN i.name AS inhibitor, collect(f.name)[0..12] AS inhibits</textarea>
       </div>
     </main>
   </div>
+
+  <dialog id="gdlg">
+    <div class="ghead"><h2 id="gtitle"></h2><button id="gclose">CLOSE</button></div>
+    <div class="gwrap" id="gsvg"></div>
+    <div class="legend"><span><b style="color:var(--red)">■</b> gene counted · <b style="color:var(--green)">■</b> neutralised · <b style="color:var(--amber)">■</b> set aside</span><span><i style="border-color:var(--ink)"></i>knowledge path (gene, family, class, drug)</span><span><i style="border-color:var(--green);border-top-style:dashed"></i>inhibitor in the combination</span><span><i style="border-color:var(--red);border-top-style:dotted"></i>lab evidence: carriers tested resistant / tested</span></div>
+    <details class="cy"><summary>Cypher behind this picture</summary><pre id="gcy"></pre></details>
+  </dialog>
 
   <footer>
     <div>
@@ -155,9 +183,19 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const ok = (v) => (v && v !== "NULL" ? v : "");
 const list = (s) => [...new Set(s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean))];
+// AMRFinderPlus TSV (v3 "Gene symbol" or v4 "Element symbol"), keeping AMR rows; otherwise a plain list.
+function genesFrom(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const head = lines.length && lines[0].includes("\t") ? lines[0].split("\t").map((h) => h.trim().toLowerCase()) : null;
+  const sym = head ? head.findIndex((h) => h === "element symbol" || h === "gene symbol") : -1;
+  if (sym < 0) return list(text).map((g) => g.split("=")[0].trim()).filter(Boolean);
+  const type = head.findIndex((h) => h === "element type" || h === "type");
+  return [...new Set(lines.slice(1).map((l) => l.split("\t"))
+    .filter((c) => type < 0 || (c[type] || "").trim() === "AMR").map((c) => (c[sym] || "").trim()).filter(Boolean))];
+}
 
 const worker = new Worker("worker.js", { type: "module" });
-let nextId = 0, nq = 0, current = null;
+let nextId = 0, nq = 0, current = null, last = [], lastCalls = {};
 const pending = {};
 const ask = (msg) => new Promise((ok, fail) => { const id = ++nextId; pending[id] = { ok, fail }; worker.postMessage({ ...msg, id }); });
 
@@ -205,11 +243,15 @@ function evidence([r, n, via]) {
 }
 
 async function predict() {
-  const genes = list($("genes").value), typed = list($("drugs").value), drugs = typed.length ? typed : COMMON;
+  const genes = genesFrom($("genes").value), typed = list($("drugs").value), drugs = typed.length ? typed : COMMON;
   if (!genes.length) return;
   $("run").disabled = true;
   try {
-    const { calls } = await ask({ type: "predict", genes, drugs });
+    const { calls, known } = await ask({ type: "predict", genes, drugs });
+    last = genes; lastCalls = calls;
+    const unknown = genes.filter((g) => !known.includes(g));
+    $("warn").hidden = !unknown.length;
+    $("warn").textContent = unknown.length ? `Not in the graph, ignored: ${unknown.join(", ")}` : "";
     const lab = current?.lab || {};
     let agree = 0, tested = 0;
     $("rows").innerHTML = drugs.map((d, k) => {
@@ -221,7 +263,7 @@ async function predict() {
         ...Object.entries(c.cleared).map(([g, [r, n, via]]) => `<p class="note set">○ ${esc(g)} set aside: only ${r}/${n} carriers${via ? " (" + esc(via) + ")" : ""} tested resistant</p>`),
       ].join("") || `<span class="empty">No gene in this isolate has a graph path to ${esc(d)}.</span>`;
       return `<tr style="animation-delay:${k * 25}ms"><td class="drug">${esc(d)}</td><td><span class="call ${c.call}">${c.call}</span></td>
-        <td>${truth ? `<span class="lab ${labR === (c.call === "R") ? "" : "miss"}">${truth}</span>` : `<span class="empty">-</span>`}</td><td>${why}</td></tr>`;
+        <td>${truth ? `<span class="lab ${labR === (c.call === "R") ? "" : "miss"}">${truth}</span>` : `<span class="empty">-</span>`}</td><td>${why}${c.reasons.length || Object.keys(c.rescued).length ? `<br><button class="gbtn" data-drug="${esc(d)}" data-call="${c.call}">SHOW GRAPH ▸</button>` : ""}</td></tr>`;
     }).join("");
     $("meta").innerHTML = current
       ? `<span>${esc(current.acc)}</span><span>${genes.length} genes</span><span class="score">matches lab on ${agree}/${tested}</span>`
@@ -243,6 +285,86 @@ $("qrun").onclick = async () => {
       `<tr>${cols.map((c) => `<td>${cell(r[c])}</td>`).join("")}</tr>`).join("")}</table>`;
   } catch (e) { $("qout").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 };
+
+$("amr").onchange = async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  $("genes").value = genesFrom(await f.text()).join(", ");
+  current = null; document.querySelectorAll(".ex").forEach((b) => b.classList.remove("on"));
+  predict();
+};
+$("gclose").onclick = () => $("gdlg").close();
+$("rows").onclick = async (ev) => {
+  const b = ev.target.closest(".gbtn"); if (!b) return;
+  const drug = b.dataset.drug;
+  $("gtitle").innerHTML = `${esc(drug)} <span class="call ${b.dataset.call}">${b.dataset.call}</span>`;
+  $("gsvg").innerHTML = `<p class="empty" style="padding:12px">Querying Relate…</p>`;
+  $("gdlg").showModal();
+  try {
+    const g = await ask({ type: "subgraph", genes: last, drug });
+    $("gsvg").innerHTML = draw(g, drug, lastCalls[drug]);
+    $("gcy").textContent = CYPHER_SUB;
+  } catch (e) { $("gsvg").innerHTML = `<p class="err" style="padding:12px">${esc(e.message)}</p>`; }
+};
+
+// Layered layout: genes on the left, the drug on the right, each node in the column of its longest path from a gene.
+function draw({ nodes, edges }, drug, call) {
+  const N = Object.fromEntries(nodes.map((n) => [n.i, { ...n }]));
+  const inhib = new Set(edges.filter((e) => e.t === "INHIBITS").map((e) => e.s));
+  const fwd = edges.flatMap((e) => {
+    if (e.t === "IS_A" || e.t === "CONFERS_RESISTANCE_TO" || e.t === "NCBI_TARGETS") return [[e.s, e.e]];
+    if (e.t === "IN_CLASS" || e.t === "SUBCLASS_OF" || (e.t === "HAS_PART" && !inhib.has(e.e))) return [[e.e, e.s]];
+    return [];
+  });
+  const col = {};
+  for (const n of nodes) if (n.l === "Gene") col[n.i] = 0;
+  for (let k = 0; k < nodes.length; k++) for (const [a, b] of fwd) if (col[a] !== undefined) col[b] = Math.max(col[b] ?? 0, col[a] + 1);
+  const target = nodes.find((n) => n.l === "Antibiotic" && n.name === drug);
+  const maxc = Math.max(1, ...Object.values(col));
+  if (target) col[target.i] = maxc;
+  for (const n of nodes) if (col[n.i] === undefined) col[n.i] = inhib.has(n.i) ? maxc - 1 : Math.max(1, maxc - 1);
+  const W = 220, H = 66, rows = {};
+  const order = [...nodes].sort((a, b) => (inhib.has(a.i) - inhib.has(b.i)) || String(a.name).localeCompare(b.name));
+  for (const n of order) { const c = col[n.i]; rows[c] = (rows[c] ?? 0) + 1; N[n.i].x = 24 + c * W; N[n.i].y = 52 + (rows[c] - 1) * H; }
+  const width = 24 + (maxc + 1) * W, height = 70 + Math.max(...Object.values(rows)) * H;
+  const bw = (n) => Math.min(190, 18 + String(n.name).length * 7.4);
+  const cut = (t) => (String(t).length > 24 ? String(t).slice(0, 23) + "…" : String(t));
+  const style = { SOLO_EVIDENCE: "stroke:var(--red);stroke-dasharray:2 4", INHIBITS: "stroke:var(--green);stroke-dasharray:6 4", HAS_PART: "stroke:var(--ink-2)" };
+  const seen = {};
+  const lines = edges.map((e) => {
+    const a = N[e.s], b = N[e.e]; if (!a || !b) return "";
+    const pair = [e.s, e.e].sort().join(), k = (seen[pair] = (seen[pair] ?? -1) + 1);
+    const ax = a.x + bw(a), ay = a.y + 14, bx = b.x, by = b.y + 14;
+    const flip = ax > bx, [x1, y1, x2, y2] = flip ? [b.x + bw(b), by, a.x, ay] : [ax, ay, bx, by];
+    const ev = e.t === "SOLO_EVIDENCE", long = y1 === y2 && Math.abs(x2 - x1) > 260;
+    const bow = ev ? 36 + 12 * k : long ? -34 - 10 * k : 0;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + bow * 0.75 - (ev || long ? 0 : 11 * k);
+    const lbl = e.t === "SOLO_EVIDENCE" ? `${e.er}/${e.en} R` : e.t;
+    return `<path d="M${x1},${y1} C${mx},${y1 + bow} ${mx},${y2 + bow} ${x2},${y2}" fill="none" style="${style[e.t] || "stroke:var(--ink)"};stroke-width:1.4" ${flip ? 'marker-start="url(#ah)"' : 'marker-end="url(#ah)"'}/>
+      <text x="${mx}" y="${my - 4}" font-size="9" text-anchor="middle" fill="var(--ink-2)" paint-order="stroke" stroke="var(--paper)" stroke-width="3">${esc(lbl)}</text>`;
+  }).join("");
+  const role = (n) => n.l !== "Gene" || !call ? "" : call.reasons.some((x) => x.gene === n.name) ? "var(--red)"
+    : call.rescued[n.name] ? "var(--green)" : call.cleared[n.name] ? "var(--amber)" : "";
+  const fill = (n) => n === target ? "var(--ink)" : n.l === "Gene" ? "var(--card)" : inhib.has(n.i) ? "var(--green-soft)" : n.l === "Antibiotic" ? "var(--amber-soft)" : "var(--paper-2)";
+  const boxes = Object.values(N).map((n) => `<g><title>${esc(n.l)}: ${esc(n.name)}</title>
+    <rect x="${n.x}" y="${n.y}" width="${bw(n)}" height="28" rx="3" fill="${fill(n)}" stroke="${role(n) || "var(--ink)"}" stroke-width="${n.l === "Gene" ? 2.5 : 1}"/>
+    <text x="${n.x + 9}" y="${n.y + 18}" font-size="12" fill="${n === target ? "var(--paper)" : "var(--ink)"}" font-weight="${n.l === "Gene" || n === target ? 600 : 400}">${esc(cut(n.name))}</text>
+    <text x="${n.x + 1}" y="${n.y + 40}" font-size="9" fill="var(--ink-2)" letter-spacing="1">${esc(n.l.toUpperCase())}</text></g>`).join("");
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Graph behind the ${esc(drug)} call">
+    <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--ink-2)"/></marker></defs>
+    ${lines}${boxes}</svg>`;
+}
+const CYPHER_SUB = `// knowledge paths
+MATCH p = (g:Gene)-[:IS_A]->{0,6}(f)-[:CONFERS_RESISTANCE_TO|NCBI_TARGETS]->(t)
+      <-[:IN_CLASS|SUBCLASS_OF]-{0,6}(x)<-[:HAS_PART]-{0,1}(d:Antibiotic)
+WHERE g.symbol IN $genes AND d.name = $drug
+UNWIND relationships(p) AS r WITH DISTINCT r
+RETURN id(startNode(r)), id(endNode(r)), type(r)
+
+// inhibitors in the combination
+MATCH p = (d:Antibiotic {name: $drug})-[:HAS_PART]->(i)-[:INHIBITS]->(f)<-[:IS_A]-{0,6}(g:Gene) ...
+
+// lab evidence from training isolates
+MATCH (d:Antibiotic {name: $drug})-[:HAS_PART]->{0,1}(x)<-[e:SOLO_EVIDENCE]-(g:Gene) RETURN e.r, e.n`;
 </script>
 </body>
 </html>

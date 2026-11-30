@@ -1,4 +1,5 @@
 """Export the knowledge + evidence subgraph (no isolates) and a few held-out isolates for the browser explorer."""
+import csv
 import json
 from pathlib import Path
 
@@ -32,9 +33,28 @@ def main():
                              "genes": sorted(hit["genes"]), "lab": dict(hit["tests"])})
 
     OUT.mkdir(exist_ok=True)
+    write_sample_amrfinder(examples[0]["genes"])
     (OUT / "graph.json").write_text(json.dumps({"nodes": nodes, "rels": rels}, separators=(",", ":")))
     (OUT / "examples.json").write_text(json.dumps(examples, indent=1))
     print(f"{len(nodes)} nodes, {sum(map(len, rels.values()))} rels, {len(examples)} examples -> {OUT}")
+
+
+def write_sample_amrfinder(genes):
+    """AMRFinderPlus v4-style table for the first example, so the browser upload has a real-shaped file to try."""
+    cat = {}
+    with open(ROOT / "data" / "raw" / "ReferenceGeneCatalog.txt", encoding="utf-8") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            cat.setdefault(r["allele"] or r["gene_family"], r)
+    cols = ["Protein id", "Contig id", "Start", "Stop", "Strand", "Element symbol", "Element name", "Scope", "Type",
+            "Subtype", "Class", "Subclass", "Method", "% Coverage of reference", "% Identity to reference"]
+    rows = []
+    for g in genes + ["iucA"]:  # iucA: a virulence row, to show non-AMR rows are skipped
+        c = cat.get(g, {})
+        point = "_" in g and not c
+        rows.append(["NA", "contig_1", "NA", "NA", "+", g, c.get("product_name", "point mutation" if point else "NA"),
+                     c.get("scope", "core"), c.get("type", "AMR"), c.get("subtype", "POINT" if point else "AMR"),
+                     c.get("class", "NA"), c.get("subclass", "NA"), "POINTX" if point else "EXACTX", "100.00", "100.00"])
+    (OUT / "sample-amrfinder.tsv").write_text("\n".join("\t".join(r) for r in [cols] + rows) + "\n")
 
 
 if __name__ == "__main__":

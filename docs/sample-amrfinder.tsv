@@ -1,0 +1,19 @@
+Protein id	Contig id	Start	Stop	Strand	Element symbol	Element name	Scope	Type	Subtype	Class	Subclass	Method	% Coverage of reference	% Identity to reference
+NA	contig_1	NA	NA	+	aac(6')-Ib	AAC(6')-Ib family aminoglycoside 6'-N-acetyltransferase	core	AMR	AMR	AMINOGLYCOSIDE	AMIKACIN/GENTAMICIN/KANAMYCIN/TOBRAMYCIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	aadA2	ANT(3'')-Ia family aminoglycoside nucleotidyltransferase AadA2	core	AMR	AMR	AMINOGLYCOSIDE	STREPTOMYCIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	blaKPC-2	carbapenem-hydrolyzing class A beta-lactamase KPC-2	core	AMR	AMR	BETA-LACTAM	CARBAPENEM	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	blaOXA	NA	core	AMR	AMR	NA	NA	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	blaSHV-12	extended-spectrum class A beta-lactamase SHV-12	core	AMR	AMR	BETA-LACTAM	CEFIDEROCOL/CEPHALOSPORIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	dfrA12	trimethoprim-resistant dihydrofolate reductase DfrA12	core	AMR	AMR	TRIMETHOPRIM	TRIMETHOPRIM	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	emrD	multidrug efflux MFS transporter EmrD	plus	AMR	AMR	EFFLUX	EFFLUX	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	fosA	FosA family fosfomycin resistance glutathione transferase	core	AMR	AMR	FOSFOMYCIN	FOSFOMYCIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	gyrA_S83I	DNA gyrase subunit A GyrA	core	AMR	POINT	QUINOLONE	QUINOLONE	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	mph(A)	Mph(A) family macrolide 2'-phosphotransferase	core	AMR	AMR	MACROLIDE	AZITHROMYCIN/ERYTHROMYCIN/SPIRAMYCIN/TELITHROMYCIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	mrx(A)	phosphorylated macrolide efflux MFS transporter Mrx(A)	core	AMR	AMR	MACROLIDE	AZITHROMYCIN/ERYTHROMYCIN/SPIRAMYCIN/TELITHROMYCIN	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	ompK35	Klebsiella pneumoniae outer membrane porin OmpK35	core	AMR	POINT_DISRUPT	BETA-LACTAM	CARBAPENEM	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	ompK36_D135DGD	outer membrane porin OmpK36	core	AMR	POINT	BETA-LACTAM	CARBAPENEM	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	oqxA	multidrug efflux RND transporter periplasmic adaptor subunit OqxA	core	AMR	AMR	NITROFURAN/PHENICOL/QUINOLONE/TETRACYCLINE	NITROFURANTOIN/PHENICOL/QUINOLONE/TIGECYCLINE	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	oqxB	multidrug efflux RND transporter permease subunit OqxB	core	AMR	AMR	NITROFURAN/PHENICOL/QUINOLONE/TETRACYCLINE	NITROFURANTOIN/PHENICOL/QUINOLONE/TIGECYCLINE	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	parC_S80I	DNA topoisomerase IV subunit A ParC	core	AMR	POINT	QUINOLONE	QUINOLONE	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	sul1	sulfonamide-resistant dihydropteroate synthase Sul1	core	AMR	AMR	SULFONAMIDE	SULFONAMIDE	EXACTX	100.00	100.00
+NA	contig_1	NA	NA	+	iucA	aerobactin synthase IucA	plus	VIRULENCE	VIRULENCE			EXACTX	100.00	100.00

@@ -1,6 +1,6 @@
 // Relate WASM in a dedicated worker: loads the graph once, then answers predict and free Cypher requests.
 import init, { RelateDb } from "https://cdn.jsdelivr.net/npm/@relate/relate-wasm@1.4.0/relate.js";
-import { load, predict, run } from "./lastline.js";
+import { load, predict, run, subgraph } from "./lastline.js";
 
 let db;
 const log = (entry) => postMessage({ type: "log", entry });
@@ -17,7 +17,10 @@ onmessage = async ({ data: m }) => {
       postMessage({ type: "ready", nodes: graph.nodes.length,
         rels: Object.values(graph.rels).reduce((a, r) => a + r.length, 0), ms: performance.now() - t0 });
     } else if (m.type === "predict") {
-      postMessage({ type: "calls", id: m.id, calls: predict(db, m.genes, m.drugs, log) });
+      const known = run(db, "MATCH (g:Gene) WHERE g.symbol IN $genes RETURN collect(g.symbol) AS k", { genes: m.genes })[0].k;
+      postMessage({ type: "calls", id: m.id, calls: predict(db, m.genes, m.drugs, log), known });
+    } else if (m.type === "subgraph") {
+      postMessage({ type: "graph", id: m.id, ...subgraph(db, m.genes, m.drug, log) });
     } else if (m.type === "query") {
       postMessage({ type: "rows", id: m.id, rows: run(db, m.query, null, log) });
     }

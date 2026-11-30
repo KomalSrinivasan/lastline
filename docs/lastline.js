@@ -27,6 +27,29 @@ WHERE s.key IN $keys AND d.name IN $drugs
 RETURN s.key AS key, d.name AS drug, e.n AS n, e.r AS r`,
 };
 
+// The subgraph behind one drug's call: knowledge paths, inhibitor links and lab evidence, as raw nodes and relationships.
+export const SUB = {
+  paths: `MATCH p = (g:Gene)-[:IS_A]->{0,6}(f)-[:CONFERS_RESISTANCE_TO|NCBI_TARGETS]->(t)
+      <-[:IN_CLASS|SUBCLASS_OF]-{0,6}(x)<-[:HAS_PART]-{0,1}(d:Antibiotic)
+WHERE g.symbol IN $genes AND d.name = $drug
+UNWIND relationships(p) AS r WITH DISTINCT r
+RETURN id(startNode(r)) AS s, id(endNode(r)) AS e, type(r) AS t, null AS er, null AS en`,
+  inhibitors: `MATCH p = (d:Antibiotic {name: $drug})-[:HAS_PART]->(i:Antibiotic)-[:INHIBITS]->(f)<-[:IS_A]-{0,6}(g:Gene)
+WHERE g.symbol IN $genes
+UNWIND relationships(p) AS r WITH DISTINCT r
+RETURN id(startNode(r)) AS s, id(endNode(r)) AS e, type(r) AS t, null AS er, null AS en`,
+  evidence: `MATCH (d:Antibiotic {name: $drug})-[:HAS_PART]->{0,1}(x:Antibiotic)<-[e:SOLO_EVIDENCE]-(g:Gene)
+WHERE g.symbol IN $genes
+RETURN id(g) AS s, id(x) AS e, 'SOLO_EVIDENCE' AS t, e.r AS er, e.n AS en`,
+  nodes: `MATCH (n) WHERE id(n) IN $ids RETURN id(n) AS i, [x IN labels(n) WHERE x <> 'N'][0] AS l, coalesce(n.name, n.symbol) AS name`,
+};
+
+export function subgraph(db, genes, drug, log) {
+  const edges = [SUB.paths, SUB.inhibitors, SUB.evidence].flatMap((q) => run(db, q, { genes, drug }, log));
+  const ids = [...new Set(edges.flatMap((x) => [x.s, x.e]))];
+  return { edges, nodes: ids.length ? run(db, SUB.nodes, { ids }, log) : [] };
+}
+
 export function run(db, query, params, log) {
   const res = JSON.parse(db.execute(query, params ? JSON.stringify(params) : null));
   if (res.error) throw new Error(res.error);
