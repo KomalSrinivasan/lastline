@@ -8,7 +8,7 @@ It runs on [Relate](https://relatedb.ai): one `.rl` file holds the gene knowledg
 
 > Research prototype. Not clinical advice.
 
-**Try it in the browser:** https://komalsrinivasan.github.io/lastline/ (nothing to install)
+**Try it in the browser:** https://lastline.loop-dev.workers.dev (nothing to install)
 **Demo video (2 min):** _link added at submission_
 
 ## The problem
@@ -125,6 +125,7 @@ relate serve -d data/lastline.rl --mcp stdio --read-only
 ```bash
 uv run lastline export-web               # regenerates docs/graph.json and docs/examples.json
 python3 -m http.server -d docs 8000      # open http://localhost:8000
+npx wrangler deploy                      # optional: publish docs/ to your own Cloudflare account
 ```
 
 ### LLM agent evaluation (needs your own API key)
@@ -207,7 +208,7 @@ lastline/
   agent_eval.py   LLM alone vs LLM + Relate MCP -> eval/agent_results.md
   export_web.py   graph + examples for the browser
   cli.py          `lastline` command
-docs/             browser explorer (GitHub Pages): Relate WASM in a web worker
+docs/             browser explorer (Cloudflare static assets): Relate WASM in a web worker
 data/             lastline.rl and the reduced isolate table
 eval/             results
 ```
