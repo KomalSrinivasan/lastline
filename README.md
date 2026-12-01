@@ -83,10 +83,10 @@ I gave an LLM the same 200 held-out *Klebsiella* isolates twice: once with the g
 | Method | Accuracy | Sensitivity | Specificity | Very major error | Cost (USD) |
 |---|---|---|---|---|---|
 | LastLine graph predictor (no LLM) | 83.6% | 91.3% | 68.9% | 8.7% | 0.00 |
-| LLM alone | 84.4% | 86.7% | 79.9% | 13.3% | 1.16 |
-| LLM + Relate graph (MCP) | 87.6% | 90.2% | 82.6% | 9.8% | 19.87 |
+| LLM alone | 84.8% | 86.8% | 81.0% | 13.2% | 0.69 |
+| LLM + Relate graph (MCP) | 87.5% | 88.9% | 84.8% | 11.1% | 8.18 |
 
-With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.3% to 9.8%. The plain predictor is still the safest on very major errors and costs nothing to run. The LLM runs were recorded before *E. coli* was added; the predictor row uses the current graph. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
+With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.2% to 11.1%. The plain predictor is still the safest on very major errors and costs nothing to run. All runs use Claude Sonnet through the `claude` CLI in `--bare` mode with an API key, so no personal settings, hooks or memory leak in. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
 
 ### Where it falls short
 
