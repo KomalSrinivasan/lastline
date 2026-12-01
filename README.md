@@ -76,6 +76,20 @@ By species, graph paths + evidence:
 
 Evidence is pooled across both genera. Adding *E. coli* moved *K. pneumoniae* from 86.0% / 6.3% to 85.4% / 8.2%, so I tried separate evidence per genus. I made that call on a validation split carved out of the training data, not on the test set. Per genus traded about a point of accuracy for about a point of very major error on *K. pneumoniae* and was slightly worse on *E. coli*, so I kept the simpler pooled version. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
 
+### How this compares
+
+| | Data | Validation | Accuracy | Very major error | Major error |
+|---|---|---|---|---|---|
+| FDA bar for a cleared AST device | | | at least 90% categorical agreement | upper 95% bound at most 7.5% | at most 3% |
+| Nguyen et al. 2018, XGBoost on k-mers, predicts MICs | 1,668 *K. pneumoniae*, one hospital, 20 drugs | 10-fold random cross-validation | 92% within one two-fold dilution | 3.1% | 3.7% |
+| ResFinder on *K. pneumoniae* (Sevilla-Fortuny et al. 2024 preprint) | 5,907 genomes, 12 drugs | rules, no training | 39% to 96% per drug (amikacin 59%) | not reported | not reported |
+| **LastLine, *K. pneumoniae*** | 643 test isolates | held out by BioProject | 85.4% | 8.2% (95% CI 7.6 to 8.8) | 29.8% |
+| **LastLine, *E. coli*** | 1,263 test isolates | held out by BioProject | 87.9% | 13.1% (95% CI 12.4 to 13.8) | 11.4% |
+
+LastLine isn't device grade. It misses too many resistant cases for the FDA bar, and on *K. pneumoniae* it raises far too many false alarms (major error 29.8% against a 3% limit). The best published machine-learning model does much better on both errors. It's trained on raw k-mers from one hospital and tested with random cross-validation, though, so it never faces a study it hasn't seen, and it can't tell you why it made a call. LastLine is tested on whole studies it never saw, every call is a path you can read, and it beats the rule-based ResFinder on the drugs where rules usually fail (amikacin on *K. pneumoniae*: 89.7% vs 59%). The numbers aren't strictly like for like: Nguyen predicts MICs, the drug panels differ, and our confidence intervals treat each drug call as independent, so the real ones are wider.
+
+Sources: FDA Class II special controls guidance for AST systems; Nguyen M. et al., *Sci Rep* 8:421 (2018), [PMC5765115](https://pmc.ncbi.nlm.nih.gov/articles/PMC5765115/); Sevilla-Fortuny J. et al., [bioRxiv 2024.12.10.627815](https://www.biorxiv.org/content/10.1101/2024.12.10.627815).
+
 ### Does the graph help an LLM?
 
 I gave an LLM the same 200 held-out *Klebsiella* isolates twice: once with the gene list alone, and once with read-only access to the graph through Relate's MCP server. The agent queries a copy of the `.rl` file with every held-out isolate deleted, so it can't look up the answers.
@@ -143,6 +157,26 @@ Any MCP client that reads `.mcp.json` from the project folder picks it up when o
 - "Which genes carried by isolate SAMN02141705 have a path to meropenem, and what does the training evidence say about each?"
 - "Which beta-lactamase families does avibactam inhibit, and which of those does tazobactam miss?"
 - "For ciprofloxacin, which gene combinations (GeneSet nodes) have the strongest evidence?"
+
+### Query it without cloning
+
+Relate can load the committed graph straight from GitHub into memory. With the [Relate CLI](https://relatedb.ai/docs/get-started/install) installed and nothing else:
+
+```bash
+G=https://github.com/KomalSrinivasan/lastline/raw/master/data/lastline.rl
+
+# one query
+relate --load $G "MATCH (g:Gene {symbol:'blaKPC-2'})-[e:SOLO_EVIDENCE]->(d:Antibiotic)
+                  RETURN d.name, e.r AS resistant, e.n AS carriers ORDER BY carriers DESC"
+
+# Bolt, for the Neo4j drivers or Neo4j Browser (bolt://localhost:7687, user neo4j, password lastline)
+relate serve -d :memory: --load $G --bolt 7687 --auth neo4j:lastline
+
+# MCP over stdio, for any agent
+relate serve -d :memory: --load $G --mcp stdio
+```
+
+All three open the graph read-only. I checked the Bolt server with the official `neo4j` Python driver.
 
 ### Run the browser explorer locally
 
