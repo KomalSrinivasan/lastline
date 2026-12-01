@@ -7,8 +7,8 @@ Test isolates: 1973 (split by BioProject). Truth = lab AST; I counted as non-sus
 | gene statistics, no graph | 32657 | 66.7% | 93.8% | 37.8% | 6.2% | 62.2% |
 | vector similarity, 15 nearest training isolates | 32657 | 75.6% | 64.4% | 87.5% | 35.6% | 12.5% |
 | flat lookup (NCBI class string match) | 32657 | 58.0% | 25.2% | 93.0% | 74.8% | 7.0% |
-| graph knowledge paths | 32657 | 65.8% | 96.1% | 33.4% | 3.9% | 66.6% |
-| graph paths + solo evidence | 32657 | 86.5% | 88.9% | 83.8% | 11.1% | 16.2% |
+| graph knowledge paths | 32657 | 65.8% | 96.2% | 33.4% | 3.8% | 66.6% |
+| graph paths + solo evidence | 32657 | 86.8% | 89.7% | 83.6% | 10.3% | 16.4% |
 
 ## Per species
 
@@ -18,17 +18,17 @@ Test isolates: 1973 (split by BioProject). Truth = lab AST; I counted as non-sus
 | *Escherichia coli* | 1263 | vector similarity, 15 nearest training isolates | 79.6% | 63.7% | 91.0% | 36.3% |
 | *Escherichia coli* | 1263 | flat lookup (NCBI class string match) | 65.3% | 24.4% | 94.8% | 75.6% |
 | *Escherichia coli* | 1263 | graph knowledge paths | 61.1% | 97.0% | 35.2% | 3.0% |
-| *Escherichia coli* | 1263 | graph paths + solo evidence | 87.9% | 86.9% | 88.6% | 13.1% |
+| *Escherichia coli* | 1263 | graph paths + solo evidence | 88.2% | 87.9% | 88.4% | 12.1% |
 | *Klebsiella aerogenes* | 38 | gene statistics, no graph | 60.3% | 95.7% | 15.5% | 4.3% |
 | *Klebsiella aerogenes* | 38 | vector similarity, 15 nearest training isolates | 71.3% | 58.0% | 88.2% | 42.0% |
 | *Klebsiella aerogenes* | 38 | flat lookup (NCBI class string match) | 51.9% | 16.3% | 97.0% | 83.7% |
-| *Klebsiella aerogenes* | 38 | graph knowledge paths | 74.0% | 79.1% | 67.6% | 20.9% |
-| *Klebsiella aerogenes* | 38 | graph paths + solo evidence | 79.4% | 74.3% | 85.8% | 25.7% |
+| *Klebsiella aerogenes* | 38 | graph knowledge paths | 74.2% | 79.7% | 67.2% | 20.3% |
+| *Klebsiella aerogenes* | 38 | graph paths + solo evidence | 79.6% | 74.9% | 85.5% | 25.1% |
 | *Klebsiella pneumoniae* | 643 | gene statistics, no graph | 69.5% | 91.9% | 16.6% | 8.1% |
 | *Klebsiella pneumoniae* | 643 | vector similarity, 15 nearest training isolates | 68.5% | 66.0% | 74.3% | 34.0% |
 | *Klebsiella pneumoniae* | 643 | flat lookup (NCBI class string match) | 44.3% | 26.6% | 86.0% | 73.4% |
 | *Klebsiella pneumoniae* | 643 | graph knowledge paths | 74.7% | 96.1% | 24.4% | 3.9% |
-| *Klebsiella pneumoniae* | 643 | graph paths + solo evidence | 85.4% | 91.8% | 70.2% | 8.2% |
+| *Klebsiella pneumoniae* | 643 | graph paths + solo evidence | 85.7% | 92.4% | 70.0% | 7.6% |
 | *Klebsiella quasipneumoniae* | 20 | gene statistics, no graph | 41.8% | 78.9% | 28.2% | 21.1% |
 | *Klebsiella quasipneumoniae* | 20 | vector similarity, 15 nearest training isolates | 78.7% | 34.2% | 95.1% | 65.8% |
 | *Klebsiella quasipneumoniae* | 20 | flat lookup (NCBI class string match) | 79.4% | 26.3% | 99.0% | 73.7% |
@@ -54,7 +54,7 @@ Test isolates: 1973 (split by BioProject). Truth = lab AST; I counted as non-sus
 | gentamicin | 1409 | 51% / 1% | 77% / 36% | 95% / 8% | 83% / 6% | 93% / 8% |
 | amoxicillin-clavulanic acid | 1372 | 66% / 1% | 80% / 26% | 48% / 99% | 53% / 6% | 80% / 29% |
 | piperacillin-tazobactam | 1334 | 50% / 2% | 83% / 28% | 62% / 99% | 38% / 8% | 83% / 36% |
-| cefoxitin | 1322 | 52% / 0% | 78% / 35% | 58% / 100% | 42% / 0% | 78% / 14% |
+| cefoxitin | 1322 | 52% / 0% | 78% / 35% | 58% / 100% | 42% / 0% | 78% / 13% |
 | ceftazidime | 1312 | 70% / 0% | 75% / 17% | 32% / 100% | 68% / 0% | 79% / 3% |
 | tobramycin | 1302 | 51% / 0% | 89% / 16% | 88% / 29% | 96% / 4% | 96% / 4% |
 | amikacin | 1248 | 81% / 15% | 91% / 43% | 68% / 32% | 62% / 7% | 94% / 22% |
@@ -74,8 +74,8 @@ Test isolates: 1973 (split by BioProject). Truth = lab AST; I counted as non-sus
 | neomycin | 403 | 78% / 100% | 78% / 100% | 83% / 63% | 47% / 10% | 47% / 10% |
 | florfenicol | 403 | 8% / 100% | 9% / 99% | 66% / 33% | 78% / 18% | 78% / 18% |
 | cefoperazone | 403 | 12% / 100% | 12% / 100% | 12% / 100% | 88% / 0% | 88% / 0% |
-| ceftolozane-tazobactam | 275 | 65% / 0% | 80% / 26% | 37% / 100% | 62% / 3% | 83% / 8% |
-| aztreonam | 258 | 86% / 0% | 82% / 13% | 25% / 89% | 84% / 1% | 52% / 54% |
+| ceftolozane-tazobactam | 275 | 65% / 0% | 80% / 26% | 37% / 100% | 62% / 3% | 84% / 7% |
+| aztreonam | 258 | 86% / 0% | 82% / 13% | 25% / 89% | 84% / 0% | 92% / 3% |
 | chloramphenicol | 229 | 87% / 12% | 86% / 55% | 93% / 18% | 23% / 0% | 94% / 18% |
 | streptomycin | 223 | 62% / 0% | 86% / 29% | 73% / 4% | 73% / 4% | 91% / 5% |
 | cefotaxime | 216 | 68% / 0% | 93% / 5% | 32% / 100% | 68% / 0% | 98% / 1% |

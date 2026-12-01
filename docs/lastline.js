@@ -132,7 +132,9 @@ export function predict(db, genes, drugs, log) {
     for (const [g, paths] of Object.entries(e.paths)) {
       if (e.rescued[g]) continue;
       const cands = [d, ...e.parts].flatMap((k) => [ev[`${g}|${k}`], fam[`${g}|${k}`]]).filter(Boolean);
-      const [r, n, via] = cands.find((c) => c[1] >= MIN_N) ?? cands[0] ?? [0, 0, null];
+      const own = [d, ...e.parts].map((k) => ev[`${g}|${k}`]).find(Boolean);
+      // A gene whose own carriers mostly tested resistant is never cleared on its family's say-so.
+      const [r, n, via] = (own && own[1] && 2 * own[0] >= own[1] ? own : null) ?? cands.find((c) => c[1] >= MIN_N) ?? cands[0] ?? [0, 0, null];
       if (safe(r, n)) cleared[g] = [r, n, via];
       else reasons.push({ gene: g, path: paths.reduce((a, b) => (b.length < a.length ? b : a)), evidence: [r, n, via] });
     }

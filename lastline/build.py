@@ -27,6 +27,8 @@ MECHANISMS = [
 NCBI_ALIASES = {"QUINOLONE": "fluoroquinolone antibiotic", "COLISTIN": "polymyxin antibiotic", "KANAMYCIN": "kanamycin A",
                 "HYGROMYCIN": "hygromycin B", "VIRGINIAMYCIN M": "virginiamycin M1", "BETA-LACTAM": "beta-lactam antibiotic",
                 "QUATERNARY AMMONIUM": "disinfecting agents and antiseptics"}
+# ESBLs hydrolyse monobactams by definition, but NCBI files them under CEPHALOSPORIN only.
+NCBI_IMPLIES = {"CEPHALOSPORIN": ["MONOBACTAM"]}
 
 # AST antibiotic names whose CARD name differs.
 AST_ALIASES = {"penicillin": "benzylpenicillin", "polymyxin": "polymyxin B"}
@@ -193,7 +195,7 @@ def build_reference(db):
                for i, t in terms.items() if i in class_ids or i in drug_ids}
     targets, missing = {"DrugClass": [], "Antibiotic": []}, set()
     for g in genes:
-        for tok in g["ncbi_subclass"].split("/"):
+        for tok in [t for t0 in g["ncbi_subclass"].split("/") for t in [t0] + NCBI_IMPLIES.get(t0, [])]:
             tok = NCBI_ALIASES.get(tok, tok)
             hit = by_name.get(norm(tok)) or by_name.get(norm(tok + " antibiotic")) or by_name.get(norm(tok + " beta-lactam"))
             if hit:

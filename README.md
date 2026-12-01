@@ -59,22 +59,29 @@ Held-out test set: 1,973 isolates, 32,657 drug calls. The split is by BioProject
 | Gene statistics, no graph | 66.7% | 93.8% | 37.8% | 6.2% |
 | Vector similarity, 15 nearest training isolates (Relate vector index) | 75.6% | 64.4% | 87.5% | 35.6% |
 | Flat lookup (gene class string matches drug class) | 58.0% | 25.2% | 93.0% | 74.8% |
-| Graph knowledge paths only | 65.8% | 96.1% | 33.4% | 3.9% |
-| **Graph paths + evidence (LastLine)** | **86.5%** | **88.9%** | **83.8%** | **11.1%** |
+| Graph knowledge paths only | 65.8% | 96.2% | 33.4% | 3.8% |
+| **Graph paths + evidence (LastLine)** | **86.8%** | **89.7%** | **83.6%** | **10.3%** |
 
-The vector row is the honest "why a graph?" check. Each training isolate gets an IDF-weighted resistome vector in a Relate vector index, and the nearest 15 vote. Similar gene content gets you 76%, but over a third of resistant cases slip through. Following the paths gets you 86.5% with 11% missed. Gene statistics alone miss fewer resistant cases (6%) only because they call almost everything resistant: specificity 38%.
+The vector row is the honest "why a graph?" check. Each training isolate gets an IDF-weighted resistome vector in a Relate vector index, and the nearest 15 vote. Similar gene content gets you 76%, but over a third of resistant cases slip through. Following the paths gets you 86.8% with 10% missed. Gene statistics alone miss fewer resistant cases (6%) only because they call almost everything resistant: specificity 38%.
 
 By species, graph paths + evidence:
 
 | Species | Test isolates | Accuracy | Very major error |
 |---|---|---|---|
-| *E. coli* | 1,263 | 87.9% | 13.1% |
-| *K. pneumoniae* | 643 | 85.4% | 8.2% |
-| *K. aerogenes* | 38 | 79.4% | 25.7% |
+| *E. coli* | 1,263 | 88.2% | 12.1% |
+| *K. pneumoniae* | 643 | 85.7% | 7.6% |
+| *K. aerogenes* | 38 | 79.6% | 25.1% |
 
 *K. quasipneumoniae* and *K. variicola* have under 25 test isolates each and score below 50%, so trust it on *E. coli* and *K. pneumoniae* only.
 
-Evidence is pooled across both genera. Adding *E. coli* moved *K. pneumoniae* from 86.0% / 6.3% to 85.4% / 8.2%, so I tried separate evidence per genus. I made that call on a validation split carved out of the training data, not on the test set. Per genus traded about a point of accuracy for about a point of very major error on *K. pneumoniae* and was slightly worse on *E. coli*, so I kept the simpler pooled version. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
+Evidence is pooled across both genera. Adding *E. coli* moved *K. pneumoniae* from 86.0% / 6.3% to 85.4% / 8.2%, so I tried separate evidence per genus. I made that call on a validation split carved out of the training data, not on the test set. Per genus traded about a point of accuracy for about a point of very major error on *K. pneumoniae* and was slightly worse on *E. coli*, so I kept the simpler pooled version.
+
+Two rule fixes came out of the same validation split:
+
+- **ESBLs reach aztreonam.** NCBI files ESBLs such as CTX-M-15 under cephalosporins only, so the graph had no path from them to aztreonam, a monobactam, even though breaking down monobactams is part of what makes an enzyme an ESBL. Genes NCBI files under cephalosporins now also target the monobactam class, and the evidence still sets aside non-ESBL enzymes like E. coli's own *blaEC*. Aztreonam went from 52% to 92% accuracy on the test set.
+- **A gene's own record beats its family's.** *blaSHV-12* is an ESBL, but with only four carriers of its own the predictor backed off to the whole SHV family, where the harmless chromosomal SHV-1 and SHV-11 dominate, and set it aside. Now a gene whose own carriers mostly tested resistant is never cleared on its family's evidence.
+
+On validation the two fixes took very major errors from 12.0% to 9.7%. The test set was scored once afterwards: 86.5% to 86.8% accuracy, and 11.1% to 10.3% very major error. Per-drug and per-species numbers are in [eval/results.md](eval/results.md).
 
 ### How this compares
 
@@ -83,10 +90,10 @@ Evidence is pooled across both genera. Adding *E. coli* moved *K. pneumoniae* fr
 | FDA bar for a cleared AST device | | | at least 90% categorical agreement | upper 95% bound at most 7.5% | at most 3% |
 | Nguyen et al. 2018, XGBoost on k-mers, predicts MICs | 1,668 *K. pneumoniae*, one hospital, 20 drugs | 10-fold random cross-validation | 92% within one two-fold dilution | 3.1% | 3.7% |
 | ResFinder on *K. pneumoniae* (Sevilla-Fortuny et al. 2024 preprint) | 5,907 genomes, 12 drugs | rules, no training | 39% to 96% per drug (amikacin 59%) | not reported | not reported |
-| **LastLine, *K. pneumoniae*** | 643 test isolates | held out by BioProject | 85.4% | 8.2% (95% CI 7.6 to 8.8) | 29.8% |
-| **LastLine, *E. coli*** | 1,263 test isolates | held out by BioProject | 87.9% | 13.1% (95% CI 12.4 to 13.8) | 11.4% |
+| **LastLine, *K. pneumoniae*** | 643 test isolates | held out by BioProject | 85.7% | 7.6% (95% CI 7.1 to 8.3) | 30.0% |
+| **LastLine, *E. coli*** | 1,263 test isolates | held out by BioProject | 88.2% | 12.1% (95% CI 11.4 to 12.8) | 11.6% |
 
-LastLine isn't device grade. It misses too many resistant cases for the FDA bar, and on *K. pneumoniae* it raises far too many false alarms (major error 29.8% against a 3% limit). The best published machine-learning model does much better on both errors. It's trained on raw k-mers from one hospital and tested with random cross-validation, though, so it never faces a study it hasn't seen, and it can't tell you why it made a call. LastLine is tested on whole studies it never saw, every call is a path you can read, and it beats the rule-based ResFinder on the drugs where rules usually fail (amikacin on *K. pneumoniae*: 89.7% vs 59%). The numbers aren't strictly like for like: Nguyen predicts MICs, the drug panels differ, and our confidence intervals treat each drug call as independent, so the real ones are wider.
+LastLine isn't device grade. It misses too many resistant cases for the FDA bar, and on *K. pneumoniae* it raises far too many false alarms (major error 30.0% against a 3% limit). The best published machine-learning model does much better on both errors. It's trained on raw k-mers from one hospital and tested with random cross-validation, though, so it never faces a study it hasn't seen, and it can't tell you why it made a call. LastLine is tested on whole studies it never saw, every call is a path you can read, and it beats the rule-based ResFinder on the drugs where rules usually fail (amikacin on *K. pneumoniae*: 89.7% vs 59%). The numbers aren't strictly like for like: Nguyen predicts MICs, the drug panels differ, and our confidence intervals treat each drug call as independent, so the real ones are wider.
 
 Sources: FDA Class II special controls guidance for AST systems; Nguyen M. et al., *Sci Rep* 8:421 (2018), [PMC5765115](https://pmc.ncbi.nlm.nih.gov/articles/PMC5765115/); Sevilla-Fortuny J. et al., [bioRxiv 2024.12.10.627815](https://www.biorxiv.org/content/10.1101/2024.12.10.627815).
 
@@ -96,11 +103,11 @@ I gave an LLM the same 200 held-out *Klebsiella* isolates twice: once with the g
 
 | Method | Accuracy | Sensitivity | Specificity | Very major error | Cost (USD) |
 |---|---|---|---|---|---|
-| LastLine graph predictor (no LLM) | 83.6% | 91.3% | 68.9% | 8.7% | 0.00 |
+| LastLine graph predictor (no LLM) | 83.9% | 91.7% | 68.9% | 8.3% | 0.00 |
 | LLM alone | 84.8% | 86.8% | 81.0% | 13.2% | 0.69 |
 | LLM + Relate graph (MCP) | 87.5% | 88.9% | 84.8% | 11.1% | 8.18 |
 
-With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.2% to 11.1%. The plain predictor is still the safest on very major errors and costs nothing to run. All runs use Claude Sonnet through the `claude` CLI in `--bare` mode with an API key, so no personal settings, hooks or memory leak in. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
+With the graph, the LLM is more accurate and misses fewer resistant bugs: very major errors fall from 13.2% to 11.1%. The plain predictor is still the safest on very major errors and costs nothing to run. All runs use Claude Sonnet through the `claude` CLI in `--bare` mode with an API key, so no personal settings, hooks or memory leak in. The LLM runs predate the two rule fixes described under Results, which changed the graph only by the ESBL-to-monobactam links and a few evidence counts. Details and raw runs: [eval/agent_results.md](eval/agent_results.md), [eval/agent_runs.jsonl](eval/agent_runs.jsonl).
 
 ### Where it falls short
 
@@ -224,7 +231,7 @@ The Python predictor, the MCP server and the browser export all read the same fi
 
 It also makes blinding trivial. For the agent eval I copy the file, delete the held-out isolates from the copy, and point the MCP server at that copy. The agent can't see the test answers and the original is untouched.
 
-The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.6k nodes, 41k relationships) plus 3,719 training isolates with vectors (every *Klebsiella* one and a fixed 2,000 *E. coli* sample, to keep the load near 12 seconds) as JSON, about 425KB gzipped. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 18 example isolates the browser and Python agree on all 349 calls.
+The browser can't open a `.rl` file directly (the WebAssembly build is in-memory or OPFS), so `lastline export-web` writes the knowledge and evidence subgraph (16.6k nodes, 44k relationships) plus 3,719 training isolates with vectors (every *Klebsiella* one and a fixed 2,000 *E. coli* sample, to keep the load near 12 seconds) as JSON, about 430KB gzipped. The page loads it into an in-memory Relate database with batched `UNWIND ... CREATE` and then runs the same Cypher as the Python code. On the 18 example isolates the browser and Python agree on all 349 calls.
 
 ## Graph model
 
@@ -251,10 +258,10 @@ derived from training isolates only:
 | Gene | 9,289 | | CARRIES | 126,633 |
 | GeneFamily | 6,102 | | TESTED | 165,476 |
 | Isolate | 13,635 | | IS_A | 13,108 |
-| Antibiotic | 960 | | NCBI_TARGETS | 10,117 |
-| GeneSet | 270 | | ACTS_BY | 9,278 |
+| Antibiotic | 960 | | NCBI_TARGETS | 13,037 |
+| GeneSet | 267 | | ACTS_BY | 9,278 |
 | Mechanism | 7 | | CONFERS_RESISTANCE_TO | 3,286 |
-| Vocab | 1 | | FAMILY / SOLO / SET_EVIDENCE | 1,746 / 1,685 / 411 |
+| Vocab | 1 | | FAMILY / SOLO / SET_EVIDENCE | 1,752 / 1,695 / 416 |
 | | | | IN_CLASS, INHIBITS, SUBCLASS_OF, HAS_PART | 1,001, 213, 165, 67 |
 
 Evidence is derived with an iterative "solo" count: a gene earns credit or blame for a drug only from isolates where it's the one unexplained gene. That stops a gene from inheriting the blame for the KPC it usually travels with.

@@ -97,7 +97,10 @@ class Predictor:
         for d in drugs:
             for g in out[d]["paths"]:
                 cands = [x for k in [d] + parts.get(d, []) for x in (ev.get((g, k)), fam.get((g, k))) if x]
-                out[d]["evidence"][g] = next((c for c in cands if c[1] >= MIN_N), cands[0] if cands else (0, 0, None))
+                own = next((ev[(g, k)] for k in [d] + parts.get(d, []) if (g, k) in ev), None)
+                # A gene whose own carriers mostly tested resistant is never cleared on its family's say-so.
+                pick = own if own and own[1] and 2 * own[0] >= own[1] else None
+                out[d]["evidence"][g] = pick or next((c for c in cands if c[1] >= MIN_N), cands[0] if cands else (0, 0, None))
         out_units = {r["g"]: r["u"] for r in self._rows(UNITS, genes, [])}
         for d in drugs:
             out[d]["units"], out[d]["parts"] = out_units, parts.get(d, [])
